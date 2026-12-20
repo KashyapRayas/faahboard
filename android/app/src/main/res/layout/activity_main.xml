@@ -172,13 +172,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
-                    android:text="Nothing yet. Payments show up here as their SMS arrives."
+                    android:text="No payments yet. Your next UPI payment goes faaah."
                     android:textAppearance="@style/Text.Meta" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-        <!-- My sounds -->
+        <!-- Soundboard: the built-ins and your own sounds. Tap one to choose what it plays for, rename or remove it. -->
         <LinearLayout style="@style/GroupHeaderRow">
-            <TextView style="@style/GroupHeader" android:text="My sounds" />
+            <TextView style="@style/GroupHeader" android:text="Soundboard" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/add_sound"
                 style="@style/Button.Ghost.Header"
@@ -195,6 +195,16 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </com.google.android.material.card.MaterialCardView>
+        <!-- The file rules, next to the Add button they apply to. -->
+        <TextView
+            android:id="@+id/sound_rules"
+            android:lineHeight="18sp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textAppearance="@style/Text.Caption" />
 
         <!-- Playback -->
         <LinearLayout style="@style/GroupHeaderRow">

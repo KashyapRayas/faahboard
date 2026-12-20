@@ -22,4 +22,8 @@ class LogOutcomeTest {
     @Test fun duplicateSummary() = assertEquals("Skipped · duplicate SMS", summary("skipped (duplicate alert)"))
     @Test fun failedSummary() = assertEquals("Couldn't play", summary("couldn't play the sound"))
     @Test fun startingSummary() = assertEquals("Starting…", summary("starting sound…"))
+    @Test fun playedNamesTheSound() =
+        assertEquals("Played Faaah · volume 3/7", summary("played Faaah (notification volume 3/7)"))
+    @Test fun soundNameWithBrackets() =
+        assertEquals("Played Song (2) · volume 3/7", summary("played Song (2) (notification volume 3/7)"))
 }

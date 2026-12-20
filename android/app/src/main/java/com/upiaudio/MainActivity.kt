@@ -16,7 +16,9 @@ import android.provider.Settings as AndroidSettings
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.LayoutInflater
+import android.text.InputType
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,6 +34,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import java.util.Date
 import java.util.concurrent.Executors
 
@@ -126,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         bindEvent(R.id.event_received, UpiParser.Direction.RECEIVED)
 
         findViewById<MaterialButton>(R.id.add_sound).setOnClickListener { pickSounds.launch(arrayOf("audio/*")) }
+        findViewById<TextView>(R.id.sound_rules).text = SoundLibrary.RULES
 
         bindSwitchRow(R.id.silent_row, R.id.silent_switch, settings.playOnSilent) { settings.playOnSilent = it; refresh() }
         bindSwitchRow(R.id.louder_row, R.id.louder_switch, settings.louder) { settings.louder = it }
@@ -207,6 +212,9 @@ class MainActivity : AppCompatActivity() {
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_sounds, null)
         view.findViewById<TextView>(R.id.sheet_title).text = "Sound for ${label(direction)}"
+        view.findViewById<TextView>(R.id.sheet_meta).text =
+            "Plays for every payment. To play another sound from an amount up, tap that sound on the Soundboard."
+        view.findViewById<TextView>(R.id.sheet_add_sub).text = SoundLibrary.RULES
         val list = view.findViewById<LinearLayout>(R.id.sheet_list)
         val selected = settings.soundFor(direction)
         for (sound in library.all()) {
@@ -214,6 +222,9 @@ class MainActivity : AppCompatActivity() {
             val isSelected = sound.id == selected
             row.findViewById<ImageView>(R.id.sound_check).visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
             row.findViewById<TextView>(R.id.sound_name).text = sound.name
+            if (sound.id == SoundLibrary.defaultFor(direction)) {
+                row.findViewById<TextView>(R.id.sound_sub).apply { visibility = View.VISIBLE; text = "Default" }
+            }
             row.findViewById<MaterialButton>(R.id.sound_play).apply {
                 contentDescription = "Preview ${sound.name}"
                 setOnClickListener { preview(sound.id, anchor = view) }
@@ -266,8 +277,9 @@ class MainActivity : AppCompatActivity() {
                 val amount = r.txn.amount?.let { " · " + rupees(it) } ?: ""
                 out.setTextColor(getColor(R.color.text))
                 if (settings.isEnabled(r.txn.direction)) {
-                    out.text = "Detected: $what$amount. Playing its sound."
-                    preview(settings.soundFor(r.txn.direction), toggle = false, anchor = out)
+                    val sound = settings.soundFor(r.txn.direction, r.txn.amount)
+                    out.text = "Detected: $what$amount. Playing ${library.nameOf(sound)}."
+                    preview(sound, toggle = false, anchor = out)
                 } else {
                     out.text = "Detected: $what$amount, but $what is switched off."
                 }
@@ -278,30 +290,201 @@ class MainActivity : AppCompatActivity() {
     // ---- Actions ----
 
     private fun onImported(lastAdded: String?, added: Int, target: UpiParser.Direction?, errors: List<String>) {
+        // One message for the whole pick, so what was added isn't hidden by what wasn't.
+        val parts = mutableListOf<String>()
         when {
             lastAdded != null && target != null -> {
                 setSound(target, lastAdded)
-                say("${library.nameOf(lastAdded)} will play for ${label(target)}")
+                parts += "${library.nameOf(lastAdded)} will play for ${label(target)}."
             }
-            lastAdded != null -> say("Added $added sound${if (added > 1) "s" else ""}")
+            lastAdded != null -> parts += if (added == 1) "Added ${library.nameOf(lastAdded)}." else "Added $added sounds."
         }
-        if (errors.isNotEmpty()) say(errors.joinToString("\n"), long = true)
+        parts += errors
+        if (parts.isNotEmpty()) say(parts.joinToString("\n"), long = errors.isNotEmpty())
         refresh()
     }
 
-    private fun confirmDelete(sound: SoundLibrary.Sound) {
+    /** What tapping a sound on the Soundboard opens: play, what it plays for, amount rules, rename, remove. */
+    private fun showSoundActions(sound: SoundLibrary.Sound) {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_sound_actions, null)
+        view.findViewById<View>(R.id.action_play).setOnClickListener { preview(sound.id, anchor = view) }
+        view.findViewById<View>(R.id.own_actions).visibility = if (sound.builtin) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.builtin_note).visibility = if (sound.builtin) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.action_rename).setOnClickListener { sheet.dismiss(); showRename(sound) }
+        view.findViewById<View>(R.id.action_remove).setOnClickListener { sheet.dismiss(); confirmRemove(sound) }
+
+        fun render() {
+            view.findViewById<TextView>(R.id.sheet_title).text = sound.name
+            view.findViewById<TextView>(R.id.sheet_meta).apply {
+                text = soundMeta(sound)
+                visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+            }
+            for (d in UpiParser.Direction.entries) {
+                val sent = d == UpiParser.Direction.SENT
+                val row = view.findViewById<View>(if (sent) R.id.action_sent else R.id.action_received)
+                val sub = view.findViewById<TextView>(if (sent) R.id.action_sent_sub else R.id.action_received_sub)
+                val isUsual = settings.soundFor(d) == sound.id
+                val default = SoundLibrary.defaultFor(d)
+                view.findViewById<View>(if (sent) R.id.action_sent_check else R.id.action_received_check).visibility =
+                    if (isUsual) View.VISIBLE else View.INVISIBLE
+                sub.visibility = if (isUsual) View.VISIBLE else View.GONE
+                sub.text = if (sound.id == default) "Default" else "Tap to go back to ${library.nameOf(default)}"
+                row.contentDescription = "Play for ${label(d)}" + if (isUsual) ", selected. ${sub.text}" else ""
+                row.setOnClickListener {
+                    when {
+                        !isUsual -> { setSound(d, sound.id); say("${sound.name} will play for ${label(d)}", anchor = view) }
+                        sound.id != default -> {
+                            setSound(d, default)
+                            say("${cap(label(d))} is back to ${library.nameOf(default)}", anchor = view)
+                        }
+                        else -> say("${sound.name} is the default for ${label(d)}", anchor = view)
+                    }
+                    refresh(); render()
+                }
+
+                val rule = settings.ruleFor(sound.id, d)
+                val minRow = view.findViewById<View>(if (sent) R.id.action_min_sent else R.id.action_min_received)
+                val minSub = view.findViewById<TextView>(if (sent) R.id.action_min_sent_sub else R.id.action_min_received_sub)
+                minSub.text = rule?.let { "${wholeRupees(it.min)} or more" } ?: "Off · set an amount"
+                minRow.contentDescription = "Big ${label(d)}: ${minSub.text}"
+                minRow.setOnClickListener { showMinDialog(sound, d) { refresh(); render() } }
+            }
+        }
+        render()
+        sheet.setOnDismissListener { SoundPlayer.stop(this) }
+        sheet.setContentView(view)
+        sheet.show()
+    }
+
+    /** "Built in · 1.3 s", "2.4 s". */
+    private fun soundMeta(sound: SoundLibrary.Sound): String =
+        listOfNotNull("Built in".takeIf { sound.builtin }, library.durationMs(sound.id)?.let { SoundLibrary.length(it) })
+            .joinToString(" · ")
+
+    /** "Plays for money sent, money received from ₹2,000", or null when the sound plays for nothing. */
+    private fun usesText(id: String): String? {
+        val uses = UpiParser.Direction.entries.mapNotNull { d ->
+            when {
+                settings.soundFor(d) == id -> label(d)
+                else -> settings.ruleFor(id, d)?.let { "${label(d)} from ${wholeRupees(it.min)}" }
+            }
+        }
+        return uses.takeIf { it.isNotEmpty() }?.let { "Plays for " + it.joinToString(", ") }
+    }
+
+    private fun showMinDialog(sound: SoundLibrary.Sound, direction: UpiParser.Direction, onDone: () -> Unit) {
+        val current = settings.ruleFor(sound.id, direction)
+        val (box, layout, field) = dialogField()
+        layout.hint = "Minimum amount"
+        layout.prefixText = "₹"
+        layout.helperText = "${sound.name} plays instead of ${library.nameOf(settings.soundFor(direction))} " +
+            "when ${label(direction)} is this much or more."
+        field.inputType = InputType.TYPE_CLASS_NUMBER
+        current?.let { field.setText(it.min.toString()) }
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("Big ${label(direction)}")
+            .setView(box)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+        if (current != null) builder.setNeutralButton("Turn off") { _, _ ->
+            settings.setRule(sound.id, direction, null)
+            onDone()
+        }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            // Validate before closing, so a typo keeps the dialog and says what's wrong.
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val min = field.text?.toString()?.trim()?.toLongOrNull()
+                if (min == null || min < 1 || min > AmountRule.MAX_MIN) {
+                    layout.error = "Enter an amount from ₹1 to ${wholeRupees(AmountRule.MAX_MIN)}"
+                    return@setOnClickListener
+                }
+                settings.setRule(sound.id, direction, min)
+                dialog.dismiss()
+                onDone()
+            }
+        }
+        showWithKeyboard(dialog, field)
+    }
+
+    private fun showRename(sound: SoundLibrary.Sound) {
+        val (box, layout, field) = dialogField()
+        layout.hint = "Name"
+        layout.counterMaxLength = SoundLibrary.MAX_NAME
+        layout.isCounterEnabled = true
+        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        field.filters = arrayOf(android.text.InputFilter.LengthFilter(SoundLibrary.MAX_NAME))
+        field.setText(sound.name)
+        field.selectAll()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Rename sound")
+            .setView(box)
+            .setPositiveButton("Rename", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = field.text?.toString().orEmpty()
+                if (name.isBlank()) {
+                    layout.error = "Enter a name"
+                    return@setOnClickListener
+                }
+                try {
+                    SoundPlayer.stop(this)
+                    val newId = library.rename(sound.id, name)
+                    settings.soundRenamed(sound.id, newId)
+                    dialog.dismiss()
+                    refresh()
+                    say("Renamed to ${library.nameOf(newId)}")
+                } catch (e: Exception) {
+                    layout.error = e.message ?: "Couldn't rename it."
+                }
+            }
+        }
+        showWithKeyboard(dialog, field)
+    }
+
+    private fun confirmRemove(sound: SoundLibrary.Sound) {
+        // Name what changes, so removing a sound in use is never a surprise.
+        val effects = UpiParser.Direction.entries.filter { settings.soundFor(it) == sound.id }
+            .map { "${cap(label(it))} goes back to ${library.nameOf(SoundLibrary.defaultFor(it))}." }
+            .toMutableList()
+        if (settings.amountRules.any { it.soundId == sound.id }) effects += "Its amount rules are removed."
+        effects += "Your original file isn't touched."
         MaterialAlertDialogBuilder(this)
-            .setTitle("Delete ${sound.name}?")
-            .setMessage("Removes the app's copy. Your original file isn't touched.")
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle("Remove “${sound.name}”?")
+            .setMessage(effects.joinToString("\n"))
+            .setPositiveButton("Remove") { _, _ ->
                 SoundPlayer.stop(this)
                 library.delete(sound.id)
-                if (settings.sentSound == sound.id) settings.sentSound = SoundLibrary.BUILTIN_FAAAH
-                if (settings.receivedSound == sound.id) settings.receivedSound = SoundLibrary.BUILTIN_CHIME
+                settings.soundRemoved(sound.id)
                 refresh()
+                say("Removed ${sound.name}")
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun dialogField(): Triple<View, TextInputLayout, TextInputEditText> {
+        val box = layoutInflater.inflate(R.layout.dialog_field, null)
+        val layout = box.findViewById<TextInputLayout>(R.id.field_layout)
+        val field = box.findViewById<TextInputEditText>(R.id.field)
+        field.doAfterTextChangedCompat { layout.error = null }
+        return Triple(box, layout, field)
+    }
+
+    private fun TextInputEditText.doAfterTextChangedCompat(action: () -> Unit) =
+        addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = action()
+        })
+
+    private fun showWithKeyboard(dialog: androidx.appcompat.app.AlertDialog, field: View) {
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        field.requestFocus()
     }
 
     /**
@@ -358,10 +541,17 @@ class MainActivity : AppCompatActivity() {
 
         renderStatus()
 
+        val rules = settings.amountRules
         for (direction in UpiParser.Direction.entries) {
-            eventRow(direction).findViewById<TextView>(R.id.event_sound).text = library.nameOf(settings.soundFor(direction))
-            eventRow(direction).contentDescription =
-                "${label(direction).replaceFirstChar { it.uppercase() }}, sound ${library.nameOf(settings.soundFor(direction))}. Change sound"
+            val usual = settings.soundFor(direction)
+            val mine = rules.filter { it.direction == direction && it.soundId != usual }.sortedBy { it.min }
+            val sub = library.nameOf(usual) + when (mine.size) {
+                0 -> ""
+                1 -> " · ${library.nameOf(mine[0].soundId)} from ${wholeRupees(mine[0].min)}"
+                else -> " · ${mine.size} amount rules"
+            }
+            eventRow(direction).findViewById<TextView>(R.id.event_sound).text = sub
+            eventRow(direction).contentDescription = "${cap(label(direction))}, sound $sub. Change sound"
         }
 
         val unrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
@@ -425,11 +615,7 @@ class MainActivity : AppCompatActivity() {
             if (i > 0) list.addView(divider(list))
             val row = layoutInflater.inflate(R.layout.row_sound, list, false)
             row.findViewById<TextView>(R.id.sound_name).text = sound.name
-            val uses = UpiParser.Direction.entries.filter { settings.soundFor(it) == sound.id }.map { label(it) }
-            val sub = listOfNotNull(
-                "Built in".takeIf { sound.builtin },
-                uses.takeIf { it.isNotEmpty() }?.let { "Plays for ${it.joinToString(" and ")}" },
-            ).joinToString(" · ")
+            val sub = listOf(soundMeta(sound), usesText(sound.id)).filter { !it.isNullOrEmpty() }.joinToString(" · ")
             row.findViewById<TextView>(R.id.sound_sub).apply {
                 visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
                 text = sub
@@ -438,11 +624,9 @@ class MainActivity : AppCompatActivity() {
                 contentDescription = "Play or stop ${sound.name}"
                 setOnClickListener { preview(sound.id) }
             }
-            row.findViewById<MaterialButton>(R.id.sound_delete).apply {
-                visibility = if (sound.builtin) View.GONE else View.VISIBLE
-                contentDescription = "Delete ${sound.name}"
-                setOnClickListener { confirmDelete(sound) }
-            }
+            row.background = ContextCompat.getDrawable(this, selectableBackground())
+            row.contentDescription = "${sound.name}. $sub. Options"
+            row.setOnClickListener { showSoundActions(sound) }
             list.addView(row)
         }
     }
@@ -507,6 +691,12 @@ class MainActivity : AppCompatActivity() {
             }.format(it)
         } ?: "₹$amount"
 
+    /** 2000 → "₹2,000". */
+    private fun wholeRupees(amount: Long): String =
+        "₹" + java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN")).format(amount)
+
+    private fun cap(text: String) = text.replaceFirstChar { it.uppercase() }
+
     private fun sentence(reason: String) = reason.replaceFirstChar { it.uppercase() } + "."
 
     private fun label(direction: UpiParser.Direction) =
@@ -519,8 +709,9 @@ class MainActivity : AppCompatActivity() {
     /** A compact pill message near the bottom (Pulse's toast). */
     private fun say(text: String, long: Boolean = false, anchor: View? = null) {
         // From a sheet, anchor to the sheet's own view so the message shows above it, not behind it.
-        Snackbar.make(anchor ?: findViewById(R.id.root), text, if (long) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT).apply {
-            view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.maxLines = 4
+        // Long messages explain a problem and its fix, so they stay up long enough to read twice.
+        Snackbar.make(anchor ?: findViewById(R.id.root), text, if (long) 6_000 else Snackbar.LENGTH_SHORT).apply {
+            view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.maxLines = 6
         }.show()
     }
 }

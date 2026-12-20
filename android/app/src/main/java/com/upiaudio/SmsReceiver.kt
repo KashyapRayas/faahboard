@@ -46,7 +46,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (duplicate) return
 
             // Played even when muted: the system decides, and some phones are more lenient than the check.
-            playThenFinish(context, settings, settings.soundFor(txn.direction), report = muted == null)
+            playThenFinish(context, settings, settings.soundFor(txn.direction, txn.amount), report = muted == null)
             return // one sound per broadcast is enough
         }
     }
@@ -67,7 +67,7 @@ class SmsReceiver : BroadcastReceiver() {
             if (report) {
                 settings.updateLatestNote(
                     if (durationMs < 0) "couldn't play the sound"
-                    else "played (${AudioCheck.volumeText(context, alarmStream)})"
+                    else "played ${SoundLibrary(context).nameOf(soundId)} (${AudioCheck.volumeText(context, alarmStream)})"
                 )
             }
             handler.removeCallbacks(finish)

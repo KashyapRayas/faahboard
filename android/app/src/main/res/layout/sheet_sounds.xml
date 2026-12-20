@@ -18,11 +18,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp"
         android:accessibilityHeading="true"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:textAppearance="@style/Text.Heading" />
+
+    <TextView
+        android:id="@+id/sheet_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="8dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:textAppearance="@style/Text.Meta" />
 
     <LinearLayout
         android:id="@+id/sheet_list"
@@ -45,11 +54,12 @@
             android:src="@drawable/ic_add"
             app:tint="@color/primary" />
 
-        <TextView
-            style="@style/RowTitle"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:text="Add a sound from your files"
-            android:textColor="@color/primary" />
+        <LinearLayout style="@style/RowText">
+            <TextView
+                style="@style/RowTitle"
+                android:text="Add a sound from your files"
+                android:textColor="@color/primary" />
+            <TextView android:id="@+id/sheet_add_sub" style="@style/RowSub" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

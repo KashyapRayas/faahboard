@@ -10,8 +10,8 @@ Needs **iOS 17 or later** (so the automation can run without asking you each tim
 ## 1. Put your sound on the phone
 
 AirDrop or save an audio file (MP3, M4A, WAV) into the **Files** app, for example in
-*On My iPhone → Shortcuts*. **`faaah.mp3`** in this folder is your sound (the Android app's
-default for money sent); `cha_ching.wav` and `chime.wav` are the other built-ins.
+*On My iPhone → Shortcuts*. **`faaah.mp3`** in this folder is Faahboard's sound for money sent and
+**`cash_register.mp3`** its sound for money received.
 
 ## 2. Create the automation
 
