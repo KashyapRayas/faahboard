@@ -4,8 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/event_row"
     style="@style/Row"
-    android:background="?attr/selectableItemBackground"
-    android:minHeight="64dp">
+    android:background="?attr/selectableItemBackground">
 
     <LinearLayout style="@style/RowText">
         <TextView android:id="@+id/event_title" style="@style/RowTitle" />

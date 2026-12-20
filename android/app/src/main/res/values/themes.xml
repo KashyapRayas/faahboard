@@ -34,6 +34,7 @@
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.UpiAudio.BottomSheet</item>
         <item name="snackbarStyle">@style/Toast</item>
         <item name="snackbarTextViewStyle">@style/Toast.Text</item>
+        <item name="snackbarButtonStyle">@style/Toast.Action</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.UpiAudio.Dialog</item>
     </style>
 
@@ -104,23 +105,35 @@
     <style name="GroupHeaderRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">24dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:paddingStart">4dp</item>
-        <item name="android:minHeight">32dp</item>
+        <!--
+            44 dp tall so a header action ("Clear", "Add") gets a full touch target: 10 dp padding around the 24 dp
+            line. The margins are 10 dp smaller to match, so groups stay 56 dp apart, 20 dp above each card's text.
+        -->
+        <item name="android:layout_marginTop">14dp</item>
+        <item name="android:layout_marginBottom">-2dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:clipToPadding">false</item>
+        <!-- Lines up with the text inside the cards below it. -->
+        <item name="android:paddingStart">16dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:orientation">horizontal</item>
     </style>
 
-    <!-- A row in a card: 16 dp sides, 48 dp minimum, title over an optional muted line, a trailing control. -->
+    <!--
+        A row in a card: 16 dp start, 12 dp end (a 48 dp control's own padding makes up the rest), title over an
+        optional muted line, a trailing control. 56 dp for one line, 64-66 dp with a second line or a 48 dp control,
+        whatever the control is, so rows with the same content have the same height.
+    -->
     <style name="Row">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">48dp</item>
+        <item name="android:minHeight">56dp</item>
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">12dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingBottom">12dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:orientation">horizontal</item>
     </style>
@@ -128,6 +141,8 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
         <item name="android:orientation">vertical</item>
     </style>
     <style name="RowTitle">
@@ -175,6 +190,16 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/primary</item>
     </style>
+    <!--
+        A ghost button in a group header: keeps its 44 dp touch area but takes no more height than the header text,
+        so a header with an action ("Clear", "Add") spaces its group like one without.
+    -->
+    <style name="Button.Ghost.Header">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">-10dp</item>
+        <item name="android:layout_marginBottom">-10dp</item>
+    </style>
     <!-- A 48 dp round icon button (▶, delete). -->
     <style name="IconButton" parent="Widget.Material3.Button.IconButton">
         <item name="android:layout_width">48dp</item>
@@ -196,6 +221,12 @@
         <item name="backgroundTint">@color/toast</item>
         <item name="shapeAppearance">@style/Shape.Pill</item>
         <item name="android:layout_margin">16dp</item>
+    </style>
+    <!-- "Undo": colorPrimary fails on the toast (3.5:1 light, 1.5:1 dark), so it has its own colour. -->
+    <style name="Toast.Action" parent="Widget.Material3.Button.TextButton.Snackbar">
+        <item name="android:textColor">@color/toast_action</item>
+        <item name="android:textAppearance">@style/Text.Meta.Medium</item>
+        <item name="android:textAllCaps">false</item>
     </style>
     <style name="Toast.Text" parent="Widget.Material3.Snackbar.TextView">
         <item name="android:textColor">@color/on_toast</item>
