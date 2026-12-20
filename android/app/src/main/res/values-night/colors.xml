@@ -1,0 +1,14 @@
+<resources>
+    <!-- Green palette, dark. Contrast checked: primary on card 7.01:1, on-primary on primary 7.75:1. -->
+    <color name="primary">#8BD6AE</color>
+    <color name="on_primary">#003823</color>
+    <color name="primary_container">#005236</color>
+    <color name="on_primary_container">#A6F2C9</color>
+    <color name="secondary">#B4CCBD</color>
+    <color name="on_secondary">#20352A</color>
+    <color name="secondary_container">#364B3F</color>
+    <color name="on_secondary_container">#CFE9D9</color>
+    <color name="surface">#101411</color>
+    <color name="on_surface">#E0E3DF</color>
+    <color name="surface_container_highest">#333836</color>
+</resources>
