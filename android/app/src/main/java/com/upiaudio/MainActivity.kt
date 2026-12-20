@@ -4,38 +4,45 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.database.ContentObserver
 import android.media.AudioManager
-import android.os.Handler
-import android.os.Looper
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import android.text.format.DateFormat
-import android.view.Gravity
+import android.text.format.DateUtils
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.snackbar.Snackbar
 import java.util.Date
 import java.util.concurrent.Executors
 
+/** The settings screen. Layout and rationale: docs/features/linear-ui.md. */
 class MainActivity : AppCompatActivity() {
 
     private companion object {
-        const val PLAY_ON_SILENT = "Play even when phone is on silent"
+        const val RECENT_SHOWN = 3
     }
+
+    private var showAllLog = false
 
     private lateinit var settings: Settings
     private lateinit var library: SoundLibrary
@@ -44,17 +51,13 @@ class MainActivity : AppCompatActivity() {
         if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)) {
             // Android won't show the dialog again (denied twice, or blocked as a restricted setting for a
             // sideloaded app), so the button would do nothing. Send the user to where they can allow it.
-            Toast.makeText(
-                this,
-                "Allow SMS under Permissions. If it's blocked: tap ⋮ (top right) → Allow restricted settings first.",
-                Toast.LENGTH_LONG
-            ).show()
+            say("Allow SMS under Permissions. If it's blocked, tap ⋮ (top right) → Allow restricted settings first.", long = true)
             openAppSettings()
         }
         refresh()
     }
 
-    /** Set while the user is adding a sound from an event's "Choose sound" list, so the new sound is selected for it. */
+    /** Set while the user is adding a sound from an event's sound sheet, so the new sound is selected for it. */
     private var addingFor: UpiParser.Direction? = null
 
     /** Copies picked files off the main thread: a cloud file downloads while it is read. */
@@ -64,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         val target = addingFor
         addingFor = null
         if (uris.isEmpty()) return@registerForActivityResult
-        Toast.makeText(this, "Adding…", Toast.LENGTH_SHORT).show()
+        say("Adding…")
         importer.execute {
             var lastAdded: String? = null
             var added = 0
@@ -73,33 +76,25 @@ class MainActivity : AppCompatActivity() {
                 try {
                     lastAdded = library.import(uri); added++
                 } catch (e: Exception) {
-                    errors += e.message ?: "Could not add that file"
+                    errors += e.message ?: "Couldn't add that file."
                 }
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                errors.forEach { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
-                onImported(lastAdded, added, target)
+                onImported(lastAdded, added, target, errors)
             }
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        importer.shutdown()
+    // Keeps the volume line current while the user changes volume with the keys or the slider.
+    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = refresh()
     }
 
-    private fun onImported(lastAdded: String?, added: Int, target: UpiParser.Direction?) {
-        if (lastAdded != null) {
-            if (target != null) {
-                setSound(target, lastAdded)
-                Toast.makeText(this, "\"${library.nameOf(lastAdded)}\" will play for ${label(target)}", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Added $added sound${if (added > 1) "s" else ""}", Toast.LENGTH_SHORT).show()
-            }
-        }
-        refresh()
-    }
+    private var logWatcher: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private val masterSwitch by lazy { findViewById<MaterialSwitch>(R.id.master_switch) }
+    private val silentSwitch by lazy { findViewById<MaterialSwitch>(R.id.silent_switch) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -117,117 +112,219 @@ class MainActivity : AppCompatActivity() {
         // targetSdk 35 draws edge to edge; keep content clear of the status and navigation bars.
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        findViewById<MaterialSwitch>(R.id.master_switch).apply {
+        masterSwitch.apply {
             isChecked = settings.enabled
             setOnCheckedChangeListener { _, on -> settings.enabled = on; refresh() }
         }
-        findViewById<MaterialButton>(R.id.grant_button).setOnClickListener {
-            requestSms.launch(Manifest.permission.RECEIVE_SMS)
+
+        bindEvent(R.id.event_sent, UpiParser.Direction.SENT)
+        bindEvent(R.id.event_received, UpiParser.Direction.RECEIVED)
+
+        findViewById<MaterialButton>(R.id.add_sound).setOnClickListener { pickSounds.launch(arrayOf("audio/*")) }
+
+        bindSwitchRow(R.id.silent_row, R.id.silent_switch, settings.playOnSilent) { settings.playOnSilent = it; refresh() }
+        bindSwitchRow(R.id.louder_row, R.id.louder_switch, settings.louder) { settings.louder = it }
+        bindSwitchRow(R.id.bank_row, R.id.bank_switch, settings.bankSendersOnly) { settings.bankSendersOnly = it }
+
+        findViewById<MaterialButton>(R.id.volume_button).setOnClickListener { showVolumeSlider() }
+        findViewById<View>(R.id.test_row).setOnClickListener { showTestSheet() }
+        findViewById<View>(R.id.battery_row).setOnClickListener { askBatteryExemption() }
+        findViewById<View>(R.id.app_settings_row).setOnClickListener { openAppSettings() }
+        findViewById<MaterialButton>(R.id.clear_log).setOnClickListener {
+            val saved = settings.clearLog()
+            showAllLog = false
+            refresh()
+            Snackbar.make(findViewById(R.id.root), "Recent cleared", Snackbar.LENGTH_LONG)
+                .setAction("Undo") { settings.restoreLog(saved); refresh() }
+                .show()
         }
-
-        bindSlot(R.id.slot_sent, UpiParser.Direction.SENT, "Money sent")
-        bindSlot(R.id.slot_received, UpiParser.Direction.RECEIVED, "Money received")
-
-        findViewById<MaterialButton>(R.id.add_sound).setOnClickListener {
-            pickSounds.launch(arrayOf("audio/*"))
-        }
-
-        findViewById<MaterialSwitch>(R.id.silent_switch).apply {
-            isChecked = settings.playOnSilent
-            setOnCheckedChangeListener { _, on -> settings.playOnSilent = on; refresh() }
-        }
-        findViewById<MaterialSwitch>(R.id.louder_switch).apply {
-            isChecked = settings.louder
-            setOnCheckedChangeListener { _, on -> settings.louder = on }
-        }
-        findViewById<MaterialButton>(R.id.volume_button).setOnClickListener {
-            // Shows the system slider for the volume the app's sounds actually use.
-            getSystemService(AudioManager::class.java).adjustStreamVolume(
-                AudioCheck.stream(settings.playOnSilent), AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI
-            )
-        }
-        findViewById<MaterialSwitch>(R.id.bank_switch).apply {
-            isChecked = settings.bankSendersOnly
-            setOnCheckedChangeListener { _, on -> settings.bankSendersOnly = on }
-        }
-
-        findViewById<MaterialButton>(R.id.battery_button).setOnClickListener { askBatteryExemption() }
-        findViewById<MaterialButton>(R.id.app_settings_button).setOnClickListener { openAppSettings() }
-
-        val testInput = findViewById<TextInputEditText>(R.id.test_input)
-        testInput.setText(
-            "Sent Rs.150.00 From HDFC Bank A/C *1234 To CHAI POINT On 20/12/26 Ref 634512345678 " +
-                "Not You? Call 18002586161/SMS BLOCK UPI to 7308080808"
-        )
-        findViewById<MaterialButton>(R.id.test_button).setOnClickListener { runTest(testInput.text.toString()) }
-
-        findViewById<MaterialButton>(R.id.clear_log).setOnClickListener { settings.clearLog(); refresh() }
-    }
-
-    // Keeps the volume line current while the user changes volume with the keys or the slider.
-    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) = refresh()
     }
 
     override fun onResume() {
         super.onResume()
         contentResolver.registerContentObserver(AndroidSettings.System.CONTENT_URI, true, volumeObserver)
+        // Ringer mode and Do Not Disturb live in Global settings; watch them so the status and alert stay current.
+        for (key in listOf("mode_ringer", "zen_mode")) {
+            contentResolver.registerContentObserver(AndroidSettings.Global.getUriFor(key), false, volumeObserver)
+        }
+        logWatcher = settings.watchLog { renderLog() }
         refresh()
     }
 
     override fun onPause() {
         super.onPause()
         contentResolver.unregisterContentObserver(volumeObserver)
+        logWatcher?.let { settings.unwatchLog(it) }
+        logWatcher = null
         SoundPlayer.stop(this)
     }
 
-    private fun bindSlot(slotId: Int, direction: UpiParser.Direction, title: String) {
-        val slot = findViewById<View>(slotId)
-        slot.findViewById<MaterialSwitch>(R.id.slot_switch).apply {
-            text = title
+    override fun onDestroy() {
+        super.onDestroy()
+        importer.shutdown()
+    }
+
+    // ---- Binding ----
+
+    private fun eventRow(direction: UpiParser.Direction): View =
+        findViewById(if (direction == UpiParser.Direction.SENT) R.id.event_sent else R.id.event_received)
+
+    private fun bindEvent(rowId: Int, direction: UpiParser.Direction) {
+        val row = findViewById<View>(rowId)
+        val title = label(direction).replaceFirstChar { it.uppercase() }
+        row.findViewById<TextView>(R.id.event_title).text = title
+        row.findViewById<MaterialSwitch>(R.id.event_switch).apply {
+            contentDescription = "Play a sound for $title"
             isChecked = settings.isEnabled(direction)
             setOnCheckedChangeListener { _, on ->
                 if (direction == UpiParser.Direction.SENT) settings.sentEnabled = on else settings.receivedEnabled = on
+                refresh()
             }
         }
-        slot.findViewById<MaterialButton>(R.id.slot_change).setOnClickListener { chooseSound(direction) }
-        slot.findViewById<MaterialButton>(R.id.slot_play).setOnClickListener {
-            preview(settings.soundFor(direction))
+        row.findViewById<MaterialButton>(R.id.event_play).apply {
+            contentDescription = "Preview the sound for ${label(direction)}"
+            setOnClickListener { preview(settings.soundFor(direction)) }
+        }
+        row.setOnClickListener { showSoundSheet(direction) }
+    }
+
+    /** A settings row whose whole area toggles its switch, as Linear's and the system's settings rows do. */
+    private fun bindSwitchRow(rowId: Int, switchId: Int, value: Boolean, onChange: (Boolean) -> Unit) {
+        val switch = findViewById<MaterialSwitch>(switchId)
+        switch.isChecked = value
+        switch.setOnCheckedChangeListener { _, on -> onChange(on) }
+        findViewById<View>(rowId).setOnClickListener { switch.toggle() }
+    }
+
+    // ---- Sheets ----
+
+    private fun showSoundSheet(direction: UpiParser.Direction) {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_sounds, null)
+        view.findViewById<TextView>(R.id.sheet_title).text = "Sound for ${label(direction)}"
+        val list = view.findViewById<LinearLayout>(R.id.sheet_list)
+        val selected = settings.soundFor(direction)
+        for (sound in library.all()) {
+            val row = layoutInflater.inflate(R.layout.row_sound, list, false)
+            val isSelected = sound.id == selected
+            row.findViewById<ImageView>(R.id.sound_check).visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+            row.findViewById<TextView>(R.id.sound_name).text = sound.name
+            row.findViewById<MaterialButton>(R.id.sound_play).apply {
+                contentDescription = "Preview ${sound.name}"
+                setOnClickListener { preview(sound.id, anchor = view) }
+            }
+            row.background = ContextCompat.getDrawable(this, selectableBackground())
+            row.contentDescription = sound.name + if (isSelected) ", selected" else ""
+            row.setOnClickListener {
+                setSound(direction, sound.id)
+                SoundPlayer.stop(this)
+                sheet.dismiss()
+                refresh()
+                say("${sound.name} will play for ${label(direction)}")
+            }
+            list.addView(row)
+        }
+        view.findViewById<View>(R.id.sheet_add).setOnClickListener {
+            addingFor = direction
+            sheet.dismiss()
+            pickSounds.launch(arrayOf("audio/*"))
+        }
+        sheet.setOnDismissListener { SoundPlayer.stop(this) }
+        sheet.setContentView(view)
+        sheet.show()
+    }
+
+    private fun showTestSheet() {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_test, null)
+        val input = view.findViewById<EditText>(R.id.test_input)
+        val result = view.findViewById<TextView>(R.id.test_result)
+        input.setText(
+            "Sent Rs.150.00 From HDFC Bank A/C *1234 To CHAI POINT On 20/12/26 Ref 634512345678 " +
+                "Not You? Call 18002586161/SMS BLOCK UPI to 7308080808"
+        )
+        view.findViewById<MaterialButton>(R.id.test_button).setOnClickListener { runTest(input.text.toString(), result) }
+        sheet.setOnDismissListener { SoundPlayer.stop(this) }
+        sheet.setContentView(view)
+        sheet.show()
+    }
+
+    private fun runTest(text: String, out: TextView) {
+        // The pasted text has no sender, so pretend it came from a bank ID.
+        when (val r = UpiParser.parse("VM-BANK", text, bankSendersOnly = false)) {
+            is UpiParser.Result.NoMatch -> {
+                out.setTextColor(getColor(R.color.danger))
+                out.text = "Not detected: ${r.reason}"
+            }
+            is UpiParser.Result.Match -> {
+                val what = label(r.txn.direction).replaceFirstChar { it.uppercase() }
+                val amount = r.txn.amount?.let { " · " + rupees(it) } ?: ""
+                out.setTextColor(getColor(R.color.text))
+                if (settings.isEnabled(r.txn.direction)) {
+                    out.text = "Detected: $what$amount. Playing its sound."
+                    preview(settings.soundFor(r.txn.direction), toggle = false, anchor = out)
+                } else {
+                    out.text = "Detected: $what$amount, but $what is switched off."
+                }
+            }
         }
     }
 
-    private fun chooseSound(direction: UpiParser.Direction) {
-        val sounds = library.all()
-        val names = sounds.map { it.name }.toTypedArray() + "+ Add a new sound…"
-        val current = sounds.indexOfFirst { it.id == settings.soundFor(direction) }
+    // ---- Actions ----
+
+    private fun onImported(lastAdded: String?, added: Int, target: UpiParser.Direction?, errors: List<String>) {
+        when {
+            lastAdded != null && target != null -> {
+                setSound(target, lastAdded)
+                say("${library.nameOf(lastAdded)} will play for ${label(target)}")
+            }
+            lastAdded != null -> say("Added $added sound${if (added > 1) "s" else ""}")
+        }
+        if (errors.isNotEmpty()) say(errors.joinToString("\n"), long = true)
+        refresh()
+    }
+
+    private fun confirmDelete(sound: SoundLibrary.Sound) {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Sound for ${label(direction)}")
-            .setSingleChoiceItems(names, current) { dialog, which ->
-                if (which == sounds.size) {
-                    addingFor = direction
-                    pickSounds.launch(arrayOf("audio/*"))
-                } else {
-                    val id = sounds[which].id
-                    setSound(direction, id)
-                    preview(id, toggle = false)
-                }
-                dialog.dismiss()
+            .setTitle("Delete ${sound.name}?")
+            .setMessage("Removes the app's copy. Your original file isn't touched.")
+            .setPositiveButton("Delete") { _, _ ->
+                SoundPlayer.stop(this)
+                library.delete(sound.id)
+                if (settings.sentSound == sound.id) settings.sentSound = SoundLibrary.BUILTIN_FAAAH
+                if (settings.receivedSound == sound.id) settings.receivedSound = SoundLibrary.BUILTIN_CHIME
                 refresh()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun label(direction: UpiParser.Direction) =
-        if (direction == UpiParser.Direction.SENT) "money sent" else "money received"
+    /**
+     * Plays a sound from the settings screen. With [toggle], tapping the sound that is playing stops it.
+     * Warns when the phone would keep it silent, so a quiet preview is never a mystery.
+     */
+    private fun preview(soundId: String, toggle: Boolean = true, anchor: View? = null) {
+        if (toggle && SoundPlayer.isCurrent(soundId)) {
+            SoundPlayer.stop(this)
+            return
+        }
+        AudioCheck.muteReason(this, settings.playOnSilent)?.let { reason ->
+            val fix = if (settings.playOnSilent) "" else " Turn on Play on silent to hear it anyway."
+            say("Silent right now: $reason.$fix", long = true, anchor = anchor)
+        }
+        SoundPlayer.play(this, soundId, settings.playOnSilent)
+    }
 
-    private fun setSound(direction: UpiParser.Direction, id: String) {
-        if (direction == UpiParser.Direction.SENT) settings.sentSound = id else settings.receivedSound = id
+    private fun showVolumeSlider() {
+        // Shows the system slider for the volume the app's sounds actually use.
+        getSystemService(AudioManager::class.java).adjustStreamVolume(
+            AudioCheck.stream(settings.playOnSilent), AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI
+        )
     }
 
     private fun openAppSettings() {
@@ -245,131 +342,185 @@ class MainActivity : AppCompatActivity() {
         runCatching { startActivity(intent) }.onFailure { openAppSettings() }
     }
 
-    private fun runTest(text: String) {
-        val out = findViewById<TextView>(R.id.test_result)
-        // The pasted text has no sender, so pretend it came from a bank ID.
-        when (val r = UpiParser.parse("VM-BANK", text, bankSendersOnly = false)) {
-            is UpiParser.Result.NoMatch -> out.text = "✗ Not detected: ${r.reason}"
-            is UpiParser.Result.Match -> {
-                val what = if (r.txn.direction == UpiParser.Direction.SENT) "Money sent" else "Money received"
-                val amount = r.txn.amount?.let { " · ₹$it" } ?: ""
-                if (settings.isEnabled(r.txn.direction)) {
-                    out.text = "✓ Detected: $what$amount. Playing its sound."
-                    preview(settings.soundFor(r.txn.direction), toggle = false)
-                } else {
-                    out.text = "✓ Detected: $what$amount, but \"$what\" is switched off above."
-                }
-            }
-        }
-    }
-
-    /**
-     * Plays a sound from the settings screen. With [toggle], tapping the sound that is playing stops it.
-     * Warns when the phone would keep it silent, so a quiet preview is never a mystery.
-     */
-    private fun preview(soundId: String, toggle: Boolean = true) {
-        if (toggle && SoundPlayer.isCurrent(soundId)) {
-            SoundPlayer.stop(this)
-            return
-        }
-        AudioCheck.muteReason(this, settings.playOnSilent)?.let { reason ->
-            Toast.makeText(this, "Silent right now: $reason. Turn on \"$PLAY_ON_SILENT\" to hear it anyway.", Toast.LENGTH_LONG).show()
-        }
-        SoundPlayer.play(this, soundId, settings.playOnSilent)
-    }
+    // ---- Rendering ----
 
     private fun refresh() {
         // Volume keys pressed in this screen change the volume the sounds use, not media volume.
-        volumeControlStream = AudioCheck.stream(settings.playOnSilent)
-        val audio = getSystemService(AudioManager::class.java)
         val stream = AudioCheck.stream(settings.playOnSilent)
+        volumeControlStream = stream
+        val audio = getSystemService(AudioManager::class.java)
         val low = audio.getStreamVolume(stream) * 2 < audio.getStreamMaxVolume(stream)
-        findViewById<TextView>(R.id.volume_text).text =
-            "Plays at ${AudioCheck.volumeText(this, settings.playOnSilent)}" + if (low) ", which is low" else ""
-        val hasSms = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) ==
-            PackageManager.PERMISSION_GRANTED
-        findViewById<MaterialButton>(R.id.grant_button).visibility = if (hasSms) View.GONE else View.VISIBLE
-        findViewById<TextView>(R.id.status_text).text = when {
-            !hasSms -> "⚠ SMS access is off. Nothing will play until you allow it."
-            !settings.enabled -> "Paused. Switch on to start listening."
-            else -> AudioCheck.muteReason(this, settings.playOnSilent)?.let {
-                "⚠ Ready, but sounds are silent right now: $it. Turn on \"$PLAY_ON_SILENT\" below to hear them anyway."
-            } ?: "Ready. You can close the app; it wakes up only when an SMS arrives."
+        findViewById<TextView>(R.id.volume_text).apply {
+            text = AudioCheck.volumeText(this@MainActivity, settings.playOnSilent).replaceFirstChar { it.uppercase() } +
+                if (low) " · low" else ""
+            setTextColor(getColor(if (low) R.color.warning else R.color.text_muted))
         }
 
-        for ((slotId, dir) in listOf(R.id.slot_sent to UpiParser.Direction.SENT, R.id.slot_received to UpiParser.Direction.RECEIVED)) {
-            findViewById<View>(slotId).findViewById<TextView>(R.id.slot_sound_name).text =
-                "Sound: ${library.nameOf(settings.soundFor(dir))}"
+        renderStatus()
+
+        for (direction in UpiParser.Direction.entries) {
+            eventRow(direction).findViewById<TextView>(R.id.event_sound).text = library.nameOf(settings.soundFor(direction))
+            eventRow(direction).contentDescription =
+                "${label(direction).replaceFirstChar { it.uppercase() }}, sound ${library.nameOf(settings.soundFor(direction))}. Change sound"
         }
 
-        val pm = getSystemService(PowerManager::class.java)
-        val unrestricted = pm.isIgnoringBatteryOptimizations(packageName)
+        val unrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         findViewById<TextView>(R.id.battery_text).text =
-            if (unrestricted) "✓ Battery: unrestricted." else "Battery: optimized. Most phones are fine, but if sounds go missing, lift the restriction."
-        findViewById<MaterialButton>(R.id.battery_button).text =
-            if (unrestricted) "Battery settings" else "Don't restrict battery"
+            if (unrestricted) "Unrestricted" else "Optimized. Tap to lift it if sounds go missing"
 
         renderSoundList()
         renderLog()
     }
 
+    /** The status line under the title, and the alert card with its one fix. */
+    private fun renderStatus() {
+        val hasSms = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        val muted = if (hasSms && settings.enabled) AudioCheck.muteReason(this, settings.playOnSilent) else null
+        val dot = findViewById<ImageView>(R.id.status_dot)
+        val status = findViewById<TextView>(R.id.status_text)
+        val (text, color) = when {
+            !hasSms -> "SMS access is off" to R.color.warning
+            !settings.enabled -> "Paused" to R.color.text_muted
+            muted != null -> "Listening, but sounds are silent" to R.color.warning
+            else -> "Listening for UPI payments" to R.color.primary
+        }
+        status.text = text
+        dot.imageTintList = ColorStateList.valueOf(getColor(color))
+
+        val alert = findViewById<View>(R.id.alert)
+        val action = findViewById<MaterialButton>(R.id.alert_action)
+        fun show(title: String, body: String, actionText: String?, onAction: () -> Unit) {
+            alert.visibility = View.VISIBLE
+            findViewById<TextView>(R.id.alert_title).text = title
+            findViewById<TextView>(R.id.alert_text).text = body
+            action.visibility = if (actionText == null) View.GONE else View.VISIBLE
+            action.text = actionText
+            action.setOnClickListener { onAction() }
+        }
+        when {
+            !hasSms -> show(
+                "Allow SMS access",
+                "The app needs to see incoming bank SMS to know when you pay. It never reads your inbox.",
+                "Allow SMS access",
+            ) { requestSms.launch(Manifest.permission.RECEIVE_SMS) }
+            muted != null && !settings.playOnSilent -> show(
+                "Sounds are silent right now",
+                "${sentence(muted)} Turn on Play on silent to hear payments anyway.",
+                "Play on silent",
+            ) { silentSwitch.isChecked = true }
+            muted != null -> show(
+                "Sounds are silent right now",
+                sentence(muted),
+                if (muted.contains("volume")) "Adjust volume" else null,
+            ) { showVolumeSlider() }
+            else -> alert.visibility = View.GONE
+        }
+    }
+
     private fun renderSoundList() {
         val list = findViewById<LinearLayout>(R.id.sound_list)
         list.removeAllViews()
-        val inUse = setOf(settings.sentSound, settings.receivedSound)
-        for (sound in library.all()) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+        val sounds = library.all()
+        sounds.forEachIndexed { i, sound ->
+            if (i > 0) list.addView(divider(list))
+            val row = layoutInflater.inflate(R.layout.row_sound, list, false)
+            row.findViewById<TextView>(R.id.sound_name).text = sound.name
+            val uses = UpiParser.Direction.entries.filter { settings.soundFor(it) == sound.id }.map { label(it) }
+            val sub = listOfNotNull(
+                "Built in".takeIf { sound.builtin },
+                uses.takeIf { it.isNotEmpty() }?.let { "Plays for ${it.joinToString(" and ")}" },
+            ).joinToString(" · ")
+            row.findViewById<TextView>(R.id.sound_sub).apply {
+                visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
+                text = sub
             }
-            row.addView(TextView(this).apply {
-                text = sound.name + if (sound.id in inUse) "  •  in use" else ""
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(iconButton(R.drawable.ic_play, "Play or stop ${sound.name}") {
-                preview(sound.id)
-            })
-            if (!sound.builtin) {
-                row.addView(iconButton(R.drawable.ic_delete, "Delete ${sound.name}") { confirmDelete(sound) })
+            row.findViewById<MaterialButton>(R.id.sound_play).apply {
+                contentDescription = "Play or stop ${sound.name}"
+                setOnClickListener { preview(sound.id) }
+            }
+            row.findViewById<MaterialButton>(R.id.sound_delete).apply {
+                visibility = if (sound.builtin) View.GONE else View.VISIBLE
+                contentDescription = "Delete ${sound.name}"
+                setOnClickListener { confirmDelete(sound) }
             }
             list.addView(row)
         }
     }
 
-    private fun confirmDelete(sound: SoundLibrary.Sound) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Delete \"${sound.name}\"?")
-            .setMessage("Removes the app's copy. Your original file is not touched.")
-            .setPositiveButton("Delete") { _, _ ->
-                SoundPlayer.stop(this)
-                library.delete(sound.id)
-                if (settings.sentSound == sound.id) settings.sentSound = SoundLibrary.BUILTIN_FAAAH
-                if (settings.receivedSound == sound.id) settings.receivedSound = SoundLibrary.BUILTIN_CHIME
-                refresh()
+    private fun renderLog() {
+        val list = findViewById<LinearLayout>(R.id.log_list)
+        list.removeAllViews()
+        val all = settings.log()
+        findViewById<View>(R.id.log_empty).visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.clear_log).visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        // The latest few answer "did my last payment play?"; the rest are one tap away.
+        val entries = if (showAllLog) all else all.take(RECENT_SHOWN)
+        val more = findViewById<TextView>(R.id.log_more)
+        val hidden = all.size - RECENT_SHOWN
+        more.visibility = if (hidden > 0) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.log_more_divider).visibility = more.visibility
+        more.text = if (showAllLog) "Show less" else "Show $hidden more"
+        more.setOnClickListener { showAllLog = !showAllLog; renderLog() }
+        entries.forEachIndexed { i, e ->
+            if (i > 0) list.addView(divider(list))
+            val row = layoutInflater.inflate(R.layout.row_log, list, false)
+            val dir = if (e.direction == "SENT") "Sent" else "Received"
+            val title = dir + (e.amount?.let { " " + rupees(it) } ?: "")
+            val color = when (e.outcome()) {
+                Settings.LogEntry.Outcome.PLAYED -> R.color.primary
+                Settings.LogEntry.Outcome.SILENT, Settings.LogEntry.Outcome.FAILED -> R.color.warning
+                Settings.LogEntry.Outcome.SKIPPED, Settings.LogEntry.Outcome.PENDING -> R.color.text_muted
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            // The outcome is written out in the second line, so the dot's colour is never the only signal.
+            // Outcome first, as it's what the row is for; the full note is in the screen-reader description.
+            val sub = "${e.summary()} · ${e.sender ?: "unknown sender"}"
+            val time = DateFormat.format(if (DateUtils.isToday(e.at)) "h:mm a" else "d MMM", Date(e.at)).toString()
+            row.findViewById<ImageView>(R.id.log_dot).imageTintList = ColorStateList.valueOf(getColor(color))
+            row.findViewById<TextView>(R.id.log_title).text = title
+            row.findViewById<TextView>(R.id.log_sub).apply {
+                text = sub
+                if (e.outcome() == Settings.LogEntry.Outcome.SILENT) setTextColor(getColor(R.color.warning))
+            }
+            row.findViewById<TextView>(R.id.log_time).text = time
+            ViewCompat.setScreenReaderFocusable(row, true)
+            row.contentDescription =
+                "$title, ${DateFormat.format("d MMM, h:mm a", Date(e.at))}. ${e.note.replaceFirstChar { it.uppercase() }}. From ${e.sender ?: "an unknown sender"}"
+            list.addView(row)
+        }
     }
 
-    private fun iconButton(icon: Int, label: String, onClick: () -> Unit) =
-        MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            setIconResource(icon)
-            contentDescription = label
-            setOnClickListener { onClick() }
-        }
+    // ---- Helpers ----
 
-    private fun renderLog() {
-        val entries = settings.log()
-        findViewById<TextView>(R.id.log_text).text = if (entries.isEmpty()) {
-            "Nothing yet. Detected payments show up here."
-        } else {
-            entries.joinToString("\n") { e ->
-                val time = DateFormat.format("d MMM, h:mm a", Date(e.at))
-                val dir = if (e.direction == "SENT") "Sent" else "Received"
-                val amount = e.amount?.let { " ₹$it" } ?: ""
-                val fix = if (e.note.startsWith("silent:")) " → turn on \"$PLAY_ON_SILENT\"" else ""
-                "$time · $dir$amount · ${e.sender ?: "?"} · ${e.note}$fix"
-            }
-        }
+    private fun divider(parent: LinearLayout): View =
+        LayoutInflater.from(this).inflate(R.layout.divider, parent, false)
+
+    private fun selectableBackground(): Int {
+        val attrs = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
+        return attrs.getResourceId(0, 0).also { attrs.recycle() }
+    }
+
+    /** "1200.00" → "₹1,200.00", Indian digit grouping (₹1,00,000.00 for a lakh). */
+    private fun rupees(amount: String): String =
+        amount.replace(",", "").toBigDecimalOrNull()?.let {
+            "₹" + java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN")).apply {
+                minimumFractionDigits = 2; maximumFractionDigits = 2
+            }.format(it)
+        } ?: "₹$amount"
+
+    private fun sentence(reason: String) = reason.replaceFirstChar { it.uppercase() } + "."
+
+    private fun label(direction: UpiParser.Direction) =
+        if (direction == UpiParser.Direction.SENT) "money sent" else "money received"
+
+    private fun setSound(direction: UpiParser.Direction, id: String) {
+        if (direction == UpiParser.Direction.SENT) settings.sentSound = id else settings.receivedSound = id
+    }
+
+    /** A compact pill message near the bottom (Pulse's toast). */
+    private fun say(text: String, long: Boolean = false, anchor: View? = null) {
+        // From a sheet, anchor to the sheet's own view so the message shows above it, not behind it.
+        Snackbar.make(anchor ?: findViewById(R.id.root), text, if (long) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT).apply {
+            view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.maxLines = 4
+        }.show()
     }
 }

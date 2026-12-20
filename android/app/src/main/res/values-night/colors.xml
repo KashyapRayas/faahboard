@@ -1,14 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme: Website2025's off-black ground, light green accent and off-teal. Ratios in docs/features/linear-ui.md. -->
 <resources>
-    <!-- Green palette, dark. Contrast checked: primary on card 7.01:1, on-primary on primary 7.75:1. -->
-    <color name="primary">#8BD6AE</color>
-    <color name="on_primary">#003823</color>
-    <color name="primary_container">#005236</color>
-    <color name="on_primary_container">#A6F2C9</color>
-    <color name="secondary">#B4CCBD</color>
-    <color name="on_secondary">#20352A</color>
-    <color name="secondary_container">#364B3F</color>
-    <color name="on_secondary_container">#CFE9D9</color>
-    <color name="surface">#101411</color>
-    <color name="on_surface">#E0E3DF</color>
-    <color name="surface_container_highest">#333836</color>
+    <color name="ground">#121312</color>
+    <color name="card">#1A1C1B</color>
+    <color name="card_rim">#12FFFFFF</color>
+    <color name="fill">#242826</color>
+    <color name="divider">#14FFFFFF</color>
+
+    <color name="text">#EEF2F0</color>
+    <color name="text_secondary">#C9D1CC</color>
+    <color name="text_muted">#9AA39E</color>
+
+    <color name="primary">#4EDF88</color>
+    <color name="on_primary">#121312</color>
+    <color name="primary_container">#163A2C</color>
+    <color name="on_primary_container">#C2E9E7</color>
+
+    <color name="warning">#F0B060</color>
+    <color name="warning_container">#3A2A12</color>
+    <color name="danger">#F28B82</color>
+    <color name="control_outline">#6E7772</color>
+
+    <color name="toast">#EEF2F0</color>
+    <color name="on_toast">#121312</color>
+    <color name="toast_action">#005C47</color> <!-- 7.09:1 on toast -->
 </resources>

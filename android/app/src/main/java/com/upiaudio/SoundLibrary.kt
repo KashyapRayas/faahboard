@@ -23,14 +23,14 @@ class SoundLibrary(private val context: Context) {
     private val dir = File(context.filesDir, "sounds").apply { mkdirs() }
 
     fun all(): List<Sound> = listOf(
-        Sound(BUILTIN_FAAAH, "Faaah (built in)", true),
-        Sound(BUILTIN_CHA_CHING, "Cha-ching (built in)", true),
-        Sound(BUILTIN_CHIME, "Chime (built in)", true),
+        Sound(BUILTIN_FAAAH, "Faaah", true),
+        Sound(BUILTIN_CHA_CHING, "Cha-ching", true),
+        Sound(BUILTIN_CHIME, "Chime", true),
     ) + (dir.listFiles()?.sortedBy { it.lastModified() }?.map {
         Sound("file:${it.name}", it.nameWithoutExtension, false)
     } ?: emptyList())
 
-    fun nameOf(id: String): String = all().firstOrNull { it.id == id }?.name ?: "Faaah (built in)"
+    fun nameOf(id: String): String = all().firstOrNull { it.id == id }?.name ?: "Faaah"
 
     /** Raw resource id for a built-in sound, or null for an added file. */
     fun rawResFor(id: String): Int? = when (id) {

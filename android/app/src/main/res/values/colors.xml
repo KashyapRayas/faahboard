@@ -1,15 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Light theme. Website2025's palette (kashyaprayas.com), adjusted for WCAG AA: the site's #00A084 is 3.3:1 on its
+    off-white, so primary is the same hue deepened to #007A64 (5.3:1). Ratios are in docs/features/linear-ui.md.
+-->
 <resources>
-    <!-- Green palette, light. Contrast checked: primary on card 4.94:1, white on primary 6.40:1. -->
-    <color name="primary">#146C4C</color>
+    <color name="ground">#FBFFFD</color>
+    <color name="card">#FFFFFF</color>
+    <color name="card_rim">#14121312</color>
+    <color name="fill">#EEF3F1</color>
+    <color name="divider">#14121312</color>
+
+    <color name="text">#121312</color>
+    <color name="text_secondary">#3C4440</color>
+    <color name="text_muted">#5E6662</color>
+
+    <color name="primary">#007A64</color>
     <color name="on_primary">#FFFFFF</color>
-    <color name="primary_container">#A6F2C9</color>
-    <color name="on_primary_container">#002113</color>
-    <color name="secondary">#4D6357</color>
-    <color name="on_secondary">#FFFFFF</color>
-    <color name="secondary_container">#CFE9D9</color>
-    <color name="on_secondary_container">#0B1F15</color>
-    <color name="surface">#F7FBF6</color>
-    <color name="on_surface">#181D1A</color>
-    <color name="surface_container_highest">#E1E3DF</color>
-    <color name="icon_bg">#1B7F5B</color>
+    <color name="primary_container">#ECF8F5</color>
+    <color name="on_primary_container">#005C47</color>
+
+    <color name="warning">#8A5300</color>
+    <color name="warning_container">#FFF4E0</color>
+    <color name="danger">#C62F35</color>
+    <color name="control_outline">#8E9792</color>
+
+    <color name="toast">#121312</color>
+    <color name="on_toast">#EEF2F0</color>
+    <color name="toast_action">#4EDF88</color> <!-- 10.85:1 on toast -->
+
+    <color name="icon_bg">#121312</color>
 </resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Money sent / Money received: tap the row to choose its sound, ▶ to preview, the switch to turn it on or off. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/event_row"
+    style="@style/Row"
+    android:background="?attr/selectableItemBackground">
+
+    <LinearLayout style="@style/RowText">
+        <TextView android:id="@+id/event_title" style="@style/RowTitle" />
+        <TextView android:id="@+id/event_sound" style="@style/RowSub" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/event_play"
+        style="@style/IconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        app:icon="@drawable/ic_play" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/event_switch"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:minHeight="48dp"
+        android:saveEnabled="false" />
+</LinearLayout>
