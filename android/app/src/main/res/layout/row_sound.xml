@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A sound in My sounds or in the sound sheet: name, where it is used, ▶, and delete for added files. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/sound_row"
+    style="@style/Row">
+
+    <ImageView
+        android:id="@+id/sound_check"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_check"
+        android:visibility="gone"
+        app:tint="@color/primary" />
+
+    <LinearLayout style="@style/RowText">
+        <TextView android:id="@+id/sound_name" style="@style/RowTitle" />
+        <TextView android:id="@+id/sound_sub" style="@style/RowSub" android:visibility="gone" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/sound_play"
+        style="@style/IconButton"
+        app:icon="@drawable/ic_play" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/sound_delete"
+        style="@style/IconButton"
+        android:visibility="gone"
+        app:icon="@drawable/ic_delete" />
+</LinearLayout>

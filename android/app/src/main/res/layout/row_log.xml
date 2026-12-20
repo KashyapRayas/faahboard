@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One detected payment: a status dot, the amount, then sender and outcome; the time on the right. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/log_row"
+    style="@style/Row"
+    android:focusable="true"
+    android:minHeight="64dp"
+    android:paddingEnd="16dp">
+
+    <ImageView
+        android:id="@+id/log_dot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/dot" />
+
+    <LinearLayout style="@style/RowText">
+        <TextView android:id="@+id/log_title" style="@style/RowTitle" />
+        <TextView android:id="@+id/log_sub" style="@style/RowSub" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/log_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="2dp"
+        android:textAppearance="@style/Text.Caption" />
+</LinearLayout>
