@@ -14,7 +14,7 @@
 # Code's sandbox.
 set -euo pipefail
 
-REPO=${UPI_SOUND_REPO:-KashyapRayas/upi-audio}
+REPO=${UPI_SOUND_REPO:-KashyapRayas/faahboard}
 ROOT=$(git rev-parse --show-toplevel)
 OUT=${UPI_SOUND_TEST_APK_DIR:-$ROOT/.claude/test-apks}
 branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)
