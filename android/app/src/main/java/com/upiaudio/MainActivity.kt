@@ -32,27 +32,48 @@ class MainActivity : AppCompatActivity() {
     private lateinit var library: SoundLibrary
 
     private val requestSms = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) {
+        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)) {
+            // Android won't show the dialog again (denied twice, or blocked as a restricted setting for a
+            // sideloaded app), so the button would do nothing. Send the user to where they can allow it.
             Toast.makeText(
                 this,
-                "SMS access is needed. If the option is greyed out: App info, the ⋮ menu, Allow restricted settings.",
+                "Allow SMS under Permissions. If it's blocked: tap ⋮ (top right) → Allow restricted settings first.",
                 Toast.LENGTH_LONG
             ).show()
+            openAppSettings()
         }
         refresh()
     }
 
+    /** Set while the user is adding a sound from an event's "Choose sound" list, so the new sound is selected for it. */
+    private var addingFor: UpiParser.Direction? = null
+
     private val pickSounds = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        var lastAdded: String? = null
         var added = 0
         for (uri in uris) {
             try {
-                library.import(uri); added++
+                lastAdded = library.import(uri); added++
             } catch (e: Exception) {
                 Toast.makeText(this, e.message ?: "Could not add that file", Toast.LENGTH_LONG).show()
             }
         }
-        if (added > 0) Toast.makeText(this, "Added $added sound${if (added > 1) "s" else ""}", Toast.LENGTH_SHORT).show()
+        val target = addingFor
+        addingFor = null
+        if (lastAdded != null) {
+            if (target != null) {
+                setSound(target, lastAdded)
+                Toast.makeText(this, "\"${library.nameOf(lastAdded)}\" will play for ${label(target)}", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Added $added sound${if (added > 1) "s" else ""}", Toast.LENGTH_SHORT).show()
+            }
+        }
         refresh()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        addingFor?.let { outState.putString("adding_for", it.name) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +82,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         settings = Settings(this)
         library = SoundLibrary(this)
+        addingFor = savedInstanceState?.getString("adding_for")?.let { UpiParser.Direction.valueOf(it) }
 
         // targetSdk 35 draws edge to edge; keep content clear of the status and navigation bars.
         val root = findViewById<View>(R.id.root)
@@ -95,11 +117,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.battery_button).setOnClickListener { askBatteryExemption() }
-        findViewById<MaterialButton>(R.id.app_settings_button).setOnClickListener {
-            startActivity(
-                Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-            )
-        }
+        findViewById<MaterialButton>(R.id.app_settings_button).setOnClickListener { openAppSettings() }
 
         val testInput = findViewById<TextInputEditText>(R.id.test_input)
         testInput.setText(
@@ -132,7 +150,7 @@ class MainActivity : AppCompatActivity() {
         }
         slot.findViewById<MaterialButton>(R.id.slot_change).setOnClickListener { chooseSound(direction) }
         slot.findViewById<MaterialButton>(R.id.slot_play).setOnClickListener {
-            SoundPlayer.play(this, settings.soundFor(direction), settings.playOnSilent)
+            SoundPlayer.toggle(this, settings.soundFor(direction), settings.playOnSilent)
         }
     }
 
@@ -141,13 +159,14 @@ class MainActivity : AppCompatActivity() {
         val names = sounds.map { it.name }.toTypedArray() + "+ Add a new sound…"
         val current = sounds.indexOfFirst { it.id == settings.soundFor(direction) }
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (direction == UpiParser.Direction.SENT) "Sound for money sent" else "Sound for money received")
+            .setTitle("Sound for ${label(direction)}")
             .setSingleChoiceItems(names, current) { dialog, which ->
                 if (which == sounds.size) {
+                    addingFor = direction
                     pickSounds.launch(arrayOf("audio/*"))
                 } else {
                     val id = sounds[which].id
-                    if (direction == UpiParser.Direction.SENT) settings.sentSound = id else settings.receivedSound = id
+                    setSound(direction, id)
                     SoundPlayer.play(this, id, settings.playOnSilent)
                 }
                 dialog.dismiss()
@@ -155,6 +174,17 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun label(direction: UpiParser.Direction) =
+        if (direction == UpiParser.Direction.SENT) "money sent" else "money received"
+
+    private fun setSound(direction: UpiParser.Direction, id: String) {
+        if (direction == UpiParser.Direction.SENT) settings.sentSound = id else settings.receivedSound = id
+    }
+
+    private fun openAppSettings() {
+        startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     @SuppressLint("BatteryLife") // Sideloaded app; Play Store policy does not apply.
@@ -165,9 +195,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
         }
-        runCatching { startActivity(intent) }.onFailure {
-            startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-        }
+        runCatching { startActivity(intent) }.onFailure { openAppSettings() }
     }
 
     private fun runTest(text: String) {
@@ -227,8 +255,8 @@ class MainActivity : AppCompatActivity() {
                 text = sound.name + if (sound.id in inUse) "  •  in use" else ""
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(iconButton(R.drawable.ic_play, "Play ${sound.name}") {
-                SoundPlayer.play(this, sound.id, settings.playOnSilent)
+            row.addView(iconButton(R.drawable.ic_play, "Play or stop ${sound.name}") {
+                SoundPlayer.toggle(this, sound.id, settings.playOnSilent)
             })
             if (!sound.builtin) {
                 row.addView(iconButton(R.drawable.ic_delete, "Delete ${sound.name}") { confirmDelete(sound) })

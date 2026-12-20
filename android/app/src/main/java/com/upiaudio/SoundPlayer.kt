@@ -13,7 +13,13 @@ import android.util.Log
 object SoundPlayer {
     private const val TAG = "UpiAudio"
     private var current: MediaPlayer? = null
+    private var currentId: String? = null
     private var focus: AudioFocusRequest? = null
+
+    /** For preview buttons: tapping the sound that is playing stops it; any other sound replaces it. */
+    fun toggle(context: Context, soundId: String, alarmStream: Boolean) {
+        if (currentId == soundId) stop(context) else play(context, soundId, alarmStream)
+    }
 
     /**
      * @param onStarted called with the clip length in ms once playback begins, or with -1 on failure.
@@ -53,11 +59,13 @@ object SoundPlayer {
                 true
             }
             current = player
+            currentId = soundId
             player.prepareAsync()
         } catch (e: Exception) {
             Log.w(TAG, "Could not play $soundId", e)
             player.release()
             current = null
+            currentId = null
             Handler(Looper.getMainLooper()).post { onStarted(-1) }
         }
     }
@@ -68,6 +76,7 @@ object SoundPlayer {
             it.release()
         }
         current = null
+        currentId = null
         focus?.let { context.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         focus = null
     }
