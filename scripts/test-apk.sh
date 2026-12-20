@@ -7,7 +7,7 @@
 #   scripts/test-apk.sh clean [branch]        Deletes the branch's test pre-releases and their tags.
 #
 # The APK is signed with the debug key, so each test build installs over the last one and keeps its settings and sounds.
-# Pre-releases are never "latest".
+# Pre-releases are never "latest": the stable channel is scripts/release.sh.
 #
 # Needs the Android SDK and JDK 17+ (defaults below; override with ANDROID_HOME and JAVA_HOME), and gh signed in to an
 # account that can write to the repo (GH_TOKEN works too). Gradle and gh reach the network, so run it outside Claude
@@ -34,7 +34,7 @@ build() {
 
   # Sign with the standard ~/.android/debug.keystore so every build installs over the last. An ANDROID_USER_HOME left
   # over from emulator work would silently switch to a different debug key.
-  (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest --console=plain >&2)
+  (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest -PappVersionName="test-$short" --console=plain >&2)
 
   mkdir -p "$OUT"
   local apk="$OUT/faahboard-$slug-$short.apk"

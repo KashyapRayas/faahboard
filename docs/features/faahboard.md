@@ -63,6 +63,11 @@ The owner asked for four changes:
 - **README** is rewritten as Faahboard: what it is, the defaults, how to add your own sounds (the table above),
   install, and troubleshooting. The iPhone guide points at the two new built-ins.
 
+- **Release channel** (asked for at approval): stable releases are GitHub Releases tagged `vX.Y.Z` from `main` and
+  marked Latest. `scripts/release.sh` publishes them, with `Faahboard.apk` at a fixed `releases/latest/download`
+  link. Test builds stay pre-releases. A build's versionCode is the minutes since 2026-01-01, so every newer build
+  installs over an older one, whichever channel it comes from. v1.0.0 is published once this merges.
+
 ## Code
 
 - `SoundLibrary`:

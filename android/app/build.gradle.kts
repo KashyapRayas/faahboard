@@ -11,8 +11,11 @@ android {
         applicationId = "com.upiaudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Each build's versionCode is the minutes since 2026-01-01 UTC, so a newer build, stable or test, always
+        // installs over an older one (Android refuses to install a lower versionCode). scripts/release.sh names
+        // stable builds ("1.0.0"); scripts/test-apk.sh names test builds ("test-<commit>").
+        versionCode = (System.currentTimeMillis() / 60_000L - 29_453_760L).toInt()
+        versionName = (project.findProperty("appVersionName") as String?) ?: "dev"
     }
 
     buildTypes {

@@ -97,8 +97,8 @@ Permissions: **Receive SMS** only. It never reads your inbox, has no internet pe
 
 ## Install
 
-1. Download the APK from this repo's **Releases** onto the phone and open it. Allow installs from that source if
-   asked.
+1. Download **[Faahboard.apk](https://github.com/KashyapRayas/faahboard/releases/latest/download/Faahboard.apk)** (the
+   latest stable release) onto the phone and open it. Allow installs from that source if asked.
    - *"Blocked by Play Protect"?* In India, Play Protect blocks any app installed from a browser, messaging app or
      file manager that asks for SMS access ([Google's announcement](https://blog.google/intl/en-in/products/launching-enhanced-fraud-protection-pilot-in-india/)).
      There are two ways round it:
@@ -120,6 +120,27 @@ you allow it.
 Pixel, Samsung, Motorola and Nothing phones normally need neither.
 
 If you force-stop the app from Settings, Android stops waking it until you open it once more.
+
+## Releases
+
+There are two channels, both on this repo's [Releases](https://github.com/KashyapRayas/faahboard/releases) page:
+
+| Channel | What it is | Where |
+|---|---|---|
+| **Stable** | Tagged versions (`v1.0.0`, …) built from `main`, marked **Latest** | [Latest release](https://github.com/KashyapRayas/faahboard/releases/latest); the APK is always at [`releases/latest/download/Faahboard.apk`](https://github.com/KashyapRayas/faahboard/releases/latest/download/Faahboard.apk) |
+| **Test** | Pre-releases titled *Test build: branch (commit)*, for trying a change before it merges. Deleted after the merge | Listed under Releases as *Pre-release* |
+
+Every build installs over the one before, stable or test, and keeps your sounds and settings. The repo is private, so
+the links need a GitHub account with access.
+
+To publish a stable release from an up-to-date `main`:
+
+```bash
+scripts/release.sh 1.1.0            # builds, tests, tags v1.1.0 and publishes it as Latest
+scripts/release.sh 1.1.0 --dry-run  # everything except publishing
+```
+
+Each release's notes list the merged pull requests, the commit, and the APK's SHA-256 checksum.
 
 ## When no sound plays
 
@@ -156,6 +177,7 @@ Or open the `android/` folder in Android Studio and press Run.
 - `SoundPlayer.kt`: plays one clip with audio ducking and the loudness boost
 - `MainActivity.kt`: the app's one screen and its sheets
 - `docs/features/`: the plan for each feature, including the screen layout and the phone checks
+- `scripts/release.sh`, `scripts/test-apk.sh`: the stable and test release channels
 
 ## Not on the Play Store
 
