@@ -8,7 +8,8 @@ object UpiParser {
 
     enum class Direction { SENT, RECEIVED }
 
-    data class Txn(val direction: Direction, val amount: String?)
+    /** [ref] is the UPI reference number (12 digits), when the SMS has one. */
+    data class Txn(val direction: Direction, val amount: String?, val ref: String? = null)
 
     sealed class Result {
         data class Match(val txn: Txn) : Result()
@@ -38,6 +39,10 @@ object UpiParser {
         Regex("""(?:\brs\.?|\binr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
     private val amountAfterBy =
         Regex("""\b(?:debited|credited) by\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
+
+    /** "Ref 6345…", "UPI Ref No 6345…", "Refno 6345…", "UPI:6345…", "RRN 6345…", "UTR 6345…". */
+    private val reference =
+        Regex("""\b(?:upi\s*)?(?:ref(?:erence)?\.?\s*(?:no\.?|number)?|rrn|utr|txn\s*id|upi)\s*[:#.-]?\s*([0-9]{9,})""")
 
     /** Bank and UPI senders in India use letter headers such as "VM-HDFCBK"; people use numbers. */
     fun looksLikeBankSender(sender: String?): Boolean =
@@ -70,6 +75,8 @@ object UpiParser {
         val amount = (amountWithCurrency.find(text) ?: amountAfterBy.find(text))
             ?.groupValues?.get(1)?.trimEnd('.', ',')
 
-        return Result.Match(Txn(direction, amount))
+        val ref = reference.find(text)?.groupValues?.get(1)
+
+        return Result.Match(Txn(direction, amount, ref))
     }
 }

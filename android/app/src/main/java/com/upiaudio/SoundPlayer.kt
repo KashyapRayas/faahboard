@@ -92,8 +92,13 @@ object SoundPlayer {
     }
 
     private fun requestFocus(context: Context, attrs: AudioAttributes) {
+        // The SMS notification tone arrives a moment later and asks to duck other sounds. Taking that
+        // call ourselves (and ignoring it) keeps Android from lowering ours: once ducked, a sound that
+        // finishes first is never restored, so every later sound would start almost inaudible.
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attrs)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener { }
             .build()
         context.getSystemService(AudioManager::class.java).requestAudioFocus(req)
         focus = req

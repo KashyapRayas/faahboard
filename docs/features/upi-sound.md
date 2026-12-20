@@ -20,7 +20,7 @@ flowchart LR
   P -- not a payment --> X[Nothing happens]
   P -- sent / received --> E{Event switched on?}
   E -- no --> X
-  E -- yes --> D{Same alert within 45 s?}
+  E -- yes --> D{Same alert again? same UPI ref, or same amount within 15 s}
   D -- yes --> L[Log: skipped duplicate]
   D -- no --> S[SoundPlayer plays the chosen sound] --> L2[Log: played]
 ```
@@ -85,3 +85,4 @@ no motion). Fixed before the test build:
    Faaah plays and Recent says *played*.
 9. On Xiaomi, Vivo, Oppo, Realme or OnePlus: if step 8 stays silent, turn on Autostart via **Open app settings** and try
    again.
+10. Make two or three payments a minute or so apart (same amount is fine). Each one plays Faaah at full volume, not just the first.

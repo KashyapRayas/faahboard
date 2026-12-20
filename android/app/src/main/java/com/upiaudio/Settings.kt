@@ -54,14 +54,30 @@ class Settings(context: Context) {
 
     /**
      * Some banks send two SMS for one payment (bank alert + UPI app alert).
-     * Returns false if the same direction and amount already played in the last 45 seconds.
+     * Returns false when this alert repeats the previous one (see [isDuplicate]).
      */
     fun shouldPlay(txn: UpiParser.Txn, now: Long = System.currentTimeMillis()): Boolean {
-        val key = "${txn.direction}|${txn.amount}"
+        val key = dedupeKey(txn)
         val lastKey = prefs.getString("last_key", null)
         val lastAt = prefs.getLong("last_at", 0)
         prefs.edit().putString("last_key", key).putLong("last_at", now).apply()
-        return !(key == lastKey && now - lastAt < 45_000)
+        return !isDuplicate(key, lastKey, now - lastAt)
+    }
+
+    companion object {
+        /** The bank's reference number identifies a payment; without one, direction and amount have to do. */
+        fun dedupeKey(txn: UpiParser.Txn) =
+            txn.ref?.let { "ref:$it" } ?: "${txn.direction}|${txn.amount}"
+
+        /**
+         * The same alert sent twice. A repeated reference number is the same payment, whenever it comes.
+         * Without one, two payments of the same amount a few seconds apart are more likely a resent alert.
+         */
+        fun isDuplicate(key: String, lastKey: String?, sinceLastMs: Long): Boolean = when {
+            key != lastKey -> false
+            key.startsWith("ref:") -> sinceLastMs < 30 * 60_000
+            else -> sinceLastMs < 15_000
+        }
     }
 
     data class LogEntry(val at: Long, val direction: String, val amount: String?, val sender: String?, val note: String)

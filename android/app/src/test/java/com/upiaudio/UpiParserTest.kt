@@ -19,22 +19,22 @@ class UpiParserTest {
 
     @Test fun hdfcSent() {
         val t = match("Sent Rs.150.00 From HDFC Bank A/C *1234 To CHAI POINT On 20/12/26 Ref 634512345678 Not You? Call 18002586161/SMS BLOCK UPI to 7308080808").txn
-        assertEquals(SENT, t.direction); assertEquals("150.00", t.amount)
+        assertEquals(SENT, t.direction); assertEquals("150.00", t.amount); assertEquals("634512345678", t.ref)
     }
 
     @Test fun hdfcReceived() {
         val t = match("Money Received - INR 2,500.00 in A/c XX1234 on 20-12-26 by A/c linked to VPA friend@okaxis (UPI Ref No 634500001111)").txn
-        assertEquals(RECEIVED, t.direction); assertEquals("2,500.00", t.amount)
+        assertEquals(RECEIVED, t.direction); assertEquals("2,500.00", t.amount); assertEquals("634500001111", t.ref)
     }
 
     @Test fun sbiDebitWithoutCurrencySymbol() {
         val t = match("Dear UPI user A/C X5678 debited by 20.0 on date 20Dec26 trf to RAMESH K Refno 634599998888. If not u? call 1800111109. -SBI").txn
-        assertEquals(SENT, t.direction); assertEquals("20.0", t.amount)
+        assertEquals(SENT, t.direction); assertEquals("20.0", t.amount); assertEquals("634599998888", t.ref)
     }
 
     @Test fun iciciDebitThatAlsoSaysCredited() {
         val t = match("ICICI Bank Acct XX123 debited for Rs 1,049.00 on 20-Dec-26; SWIGGY credited. UPI:634512340000. Call 18002662 for dispute. SMS BLOCK 123 to 9215676766.").txn
-        assertEquals(SENT, t.direction); assertEquals("1,049.00", t.amount)
+        assertEquals(SENT, t.direction); assertEquals("1,049.00", t.amount); assertEquals("634512340000", t.ref)
     }
 
     @Test fun iciciCredit() {
