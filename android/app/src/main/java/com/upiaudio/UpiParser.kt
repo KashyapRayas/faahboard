@@ -40,9 +40,12 @@ object UpiParser {
     private val amountAfterBy =
         Regex("""\b(?:debited|credited) by\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
 
-    /** "Ref 6345…", "UPI Ref No 6345…", "Refno 6345…", "UPI:6345…", "RRN 6345…", "UTR 6345…". */
+    /**
+     * "Ref 6345…", "UPI Ref No 6345…", "Refno 6345…", "UPI:6345…", "RRN 6345…", "UTR 6345…".
+     * Digits running into "@" are a phone-number UPI ID ("UPI 9876543210@ybl"), not a reference.
+     */
     private val reference =
-        Regex("""\b(?:upi\s*)?(?:ref(?:erence)?\.?\s*(?:no\.?|number)?|rrn|utr|txn\s*id|upi)\s*[:#.-]?\s*([0-9]{9,})""")
+        Regex("""\b(?:upi\s*)?(?:ref(?:erence)?\.?\s*(?:no\.?|number)?|rrn|utr|txn\s*id|upi)\s*[:#.-]?\s*([0-9]{9,})(?![0-9@])""")
 
     /** Bank and UPI senders in India use letter headers such as "VM-HDFCBK"; people use numbers. */
     fun looksLikeBankSender(sender: String?): Boolean =

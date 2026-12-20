@@ -22,6 +22,11 @@ class UpiParserTest {
         assertEquals(SENT, t.direction); assertEquals("150.00", t.amount); assertEquals("634512345678", t.ref)
     }
 
+    @Test fun phoneNumberUpiIdIsNotAReference() {
+        val t = match("Rs.50.00 sent via UPI 9876543210@ybl from A/c XX1234 on 20-12-26").txn
+        assertEquals(SENT, t.direction); assertEquals(null, t.ref)
+    }
+
     @Test fun hdfcReceived() {
         val t = match("Money Received - INR 2,500.00 in A/c XX1234 on 20-12-26 by A/c linked to VPA friend@okaxis (UPI Ref No 634500001111)").txn
         assertEquals(RECEIVED, t.direction); assertEquals("2,500.00", t.amount); assertEquals("634500001111", t.ref)

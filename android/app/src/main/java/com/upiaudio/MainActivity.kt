@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import java.util.Date
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,18 +57,39 @@ class MainActivity : AppCompatActivity() {
     /** Set while the user is adding a sound from an event's "Choose sound" list, so the new sound is selected for it. */
     private var addingFor: UpiParser.Direction? = null
 
+    /** Copies picked files off the main thread: a cloud file downloads while it is read. */
+    private val importer = Executors.newSingleThreadExecutor()
+
     private val pickSounds = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        var lastAdded: String? = null
-        var added = 0
-        for (uri in uris) {
-            try {
-                lastAdded = library.import(uri); added++
-            } catch (e: Exception) {
-                Toast.makeText(this, e.message ?: "Could not add that file", Toast.LENGTH_LONG).show()
-            }
-        }
         val target = addingFor
         addingFor = null
+        if (uris.isEmpty()) return@registerForActivityResult
+        Toast.makeText(this, "Adding…", Toast.LENGTH_SHORT).show()
+        importer.execute {
+            var lastAdded: String? = null
+            var added = 0
+            val errors = mutableListOf<String>()
+            for (uri in uris) {
+                try {
+                    lastAdded = library.import(uri); added++
+                } catch (e: Exception) {
+                    errors += e.message ?: "Could not add that file"
+                }
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                errors.forEach { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                onImported(lastAdded, added, target)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        importer.shutdown()
+    }
+
+    private fun onImported(lastAdded: String?, added: Int, target: UpiParser.Direction?) {
         if (lastAdded != null) {
             if (target != null) {
                 setSound(target, lastAdded)

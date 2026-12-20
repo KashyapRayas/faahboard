@@ -65,9 +65,13 @@ class Settings(context: Context) {
     }
 
     companion object {
-        /** The bank's reference number identifies a payment; without one, direction and amount have to do. */
+        /**
+         * The bank's reference number identifies a payment; without one, direction and amount have to do.
+         * Direction stays in the key: a transfer between your own accounts sends a debit and a credit SMS
+         * with the same reference, and both should play.
+         */
         fun dedupeKey(txn: UpiParser.Txn) =
-            txn.ref?.let { "ref:$it" } ?: "${txn.direction}|${txn.amount}"
+            txn.ref?.let { "ref:${txn.direction}|$it" } ?: "${txn.direction}|${txn.amount}"
 
         /**
          * The same alert sent twice. A repeated reference number is the same payment, whenever it comes.

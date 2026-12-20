@@ -44,7 +44,7 @@ class SoundLibrary(private val context: Context) {
     fun fileFor(id: String): File? =
         if (id.startsWith("file:")) File(dir, id.removePrefix("file:")).takeIf { it.exists() } else null
 
-    /** Copies a picked audio file into the library and returns its id. */
+    /** Copies a picked audio file into the library and returns its id. Blocking: call it off the main thread. */
     fun import(uri: Uri): String {
         val resolver = context.contentResolver
         var displayName = "sound"
@@ -64,9 +64,25 @@ class SoundLibrary(private val context: Context) {
         var n = 2
         while (target.exists()) target = File(dir, "$base ($n)$ext").also { n++ }
 
-        resolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "Could not open that file." }
-            target.outputStream().use { input.copyTo(it) }
+        try {
+            resolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "Could not open that file." }
+                target.outputStream().use { out ->
+                    // Providers don't always report a size, so the cap is enforced while copying too.
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= MAX_BYTES) { "That file is over 25 MB. Pick a shorter clip." }
+                        out.write(buffer, 0, n)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            target.delete()
+            throw e
         }
         return "file:${target.name}"
     }

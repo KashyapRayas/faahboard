@@ -18,5 +18,7 @@ class DedupeTest {
     @Test fun sameReferenceMuchLaterPlays() = assertFalse(isDuplicate(a, a, 60 * 60_000))
     @Test fun noReferenceResentWithinSecondsIsSkipped() = assertTrue(isDuplicate(noRef, noRef, 5_000))
     @Test fun noReferenceSameAmountLaterPlays() = assertFalse(isDuplicate(noRef, noRef, 20_000))
+    @Test fun selfTransferDebitAndCreditBothPlay() =
+        assertFalse(isDuplicate(dedupeKey(Txn(UpiParser.Direction.RECEIVED, "3.00", "634500000001")), a, 5_000))
     @Test fun firstEverPlays() = assertFalse(isDuplicate(a, null, Long.MAX_VALUE))
 }
