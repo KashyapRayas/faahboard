@@ -73,6 +73,14 @@ class Settings(context: Context) {
         prefs.edit().putString("log", list.toString()).apply()
     }
 
+    /** Replaces the note of the newest entry, e.g. "starting sound…" with how playback went. */
+    fun updateLatestNote(note: String) {
+        val arr = JSONArray(prefs.getString("log", "[]"))
+        if (arr.length() == 0) return
+        arr.getJSONObject(0).put("note", note)
+        prefs.edit().putString("log", arr.toString()).apply()
+    }
+
     fun log(): List<LogEntry> {
         val arr = JSONArray(prefs.getString("log", "[]"))
         return (0 until arr.length()).map {

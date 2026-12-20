@@ -31,15 +31,22 @@ class SmsReceiver : BroadcastReceiver() {
             if (!settings.isEnabled(txn.direction)) continue
 
             val duplicate = !settings.shouldPlay(txn)
+            val muted = if (duplicate) null else AudioCheck.muteReason(context, settings.playOnSilent)
+            // Logged before playback so the entry survives even if the process dies; updated with the outcome.
             settings.addLog(
                 Settings.LogEntry(
                     System.currentTimeMillis(), txn.direction.name, txn.amount, sender,
-                    if (duplicate) "skipped (duplicate alert)" else "played"
+                    when {
+                        duplicate -> "skipped (duplicate alert)"
+                        muted != null -> "silent: $muted"
+                        else -> "starting sound…"
+                    }
                 )
             )
             if (duplicate) return
 
-            playThenFinish(context, settings.soundFor(txn.direction), settings.playOnSilent)
+            // Played even when muted: the system decides, and some phones are more lenient than the check.
+            playThenFinish(context, settings, settings.soundFor(txn.direction), report = muted == null)
             return // one sound per broadcast is enough
         }
     }
@@ -49,13 +56,20 @@ class SmsReceiver : BroadcastReceiver() {
      * ends or 8 s, whichever comes first; the audio itself keeps playing in the system's media
      * server, so longer clips still finish.
      */
-    private fun playThenFinish(context: Context, soundId: String, alarmStream: Boolean) {
+    private fun playThenFinish(context: Context, settings: Settings, soundId: String, report: Boolean) {
         val pending = goAsync()
         val handler = Handler(Looper.getMainLooper())
         var finished = false
         val finish = Runnable { if (!finished) { finished = true; pending.finish() } }
         handler.postDelayed(finish, 8_000)
+        val alarmStream = settings.playOnSilent
         SoundPlayer.play(context, soundId, alarmStream) { durationMs ->
+            if (report) {
+                settings.updateLatestNote(
+                    if (durationMs < 0) "couldn't play the sound"
+                    else "played (${AudioCheck.volumeText(context, alarmStream)})"
+                )
+            }
             handler.removeCallbacks(finish)
             handler.postDelayed(finish, if (durationMs < 0) 0 else minOf(durationMs + 250, 8_000))
         }

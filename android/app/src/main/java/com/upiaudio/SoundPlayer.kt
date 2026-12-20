@@ -16,10 +16,8 @@ object SoundPlayer {
     private var currentId: String? = null
     private var focus: AudioFocusRequest? = null
 
-    /** For preview buttons: tapping the sound that is playing stops it; any other sound replaces it. */
-    fun toggle(context: Context, soundId: String, alarmStream: Boolean) {
-        if (currentId == soundId) stop(context) else play(context, soundId, alarmStream)
-    }
+    /** True while [soundId] is the sound loaded or playing. */
+    fun isCurrent(soundId: String) = currentId == soundId
 
     /**
      * @param onStarted called with the clip length in ms once playback begins, or with -1 on failure.

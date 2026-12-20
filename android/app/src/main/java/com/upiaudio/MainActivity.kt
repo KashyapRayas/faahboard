@@ -28,6 +28,10 @@ import java.util.Date
 
 class MainActivity : AppCompatActivity() {
 
+    private companion object {
+        const val PLAY_ON_SILENT = "Play even when phone is on silent"
+    }
+
     private lateinit var settings: Settings
     private lateinit var library: SoundLibrary
 
@@ -109,7 +113,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<MaterialSwitch>(R.id.silent_switch).apply {
             isChecked = settings.playOnSilent
-            setOnCheckedChangeListener { _, on -> settings.playOnSilent = on }
+            setOnCheckedChangeListener { _, on -> settings.playOnSilent = on; refresh() }
         }
         findViewById<MaterialSwitch>(R.id.bank_switch).apply {
             isChecked = settings.bankSendersOnly
@@ -150,7 +154,7 @@ class MainActivity : AppCompatActivity() {
         }
         slot.findViewById<MaterialButton>(R.id.slot_change).setOnClickListener { chooseSound(direction) }
         slot.findViewById<MaterialButton>(R.id.slot_play).setOnClickListener {
-            SoundPlayer.toggle(this, settings.soundFor(direction), settings.playOnSilent)
+            preview(settings.soundFor(direction))
         }
     }
 
@@ -167,7 +171,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     val id = sounds[which].id
                     setSound(direction, id)
-                    SoundPlayer.play(this, id, settings.playOnSilent)
+                    preview(id, toggle = false)
                 }
                 dialog.dismiss()
                 refresh()
@@ -208,12 +212,27 @@ class MainActivity : AppCompatActivity() {
                 val amount = r.txn.amount?.let { " · ₹$it" } ?: ""
                 if (settings.isEnabled(r.txn.direction)) {
                     out.text = "✓ Detected: $what$amount. Playing its sound."
-                    SoundPlayer.play(this, settings.soundFor(r.txn.direction), settings.playOnSilent)
+                    preview(settings.soundFor(r.txn.direction), toggle = false)
                 } else {
                     out.text = "✓ Detected: $what$amount, but \"$what\" is switched off above."
                 }
             }
         }
+    }
+
+    /**
+     * Plays a sound from the settings screen. With [toggle], tapping the sound that is playing stops it.
+     * Warns when the phone would keep it silent, so a quiet preview is never a mystery.
+     */
+    private fun preview(soundId: String, toggle: Boolean = true) {
+        if (toggle && SoundPlayer.isCurrent(soundId)) {
+            SoundPlayer.stop(this)
+            return
+        }
+        AudioCheck.muteReason(this, settings.playOnSilent)?.let { reason ->
+            Toast.makeText(this, "Silent right now: $reason. Turn on \"$PLAY_ON_SILENT\" to hear it anyway.", Toast.LENGTH_LONG).show()
+        }
+        SoundPlayer.play(this, soundId, settings.playOnSilent)
     }
 
     private fun refresh() {
@@ -223,7 +242,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.status_text).text = when {
             !hasSms -> "⚠ SMS access is off. Nothing will play until you allow it."
             !settings.enabled -> "Paused. Switch on to start listening."
-            else -> "Ready. You can close the app; it wakes up only when an SMS arrives."
+            else -> AudioCheck.muteReason(this, settings.playOnSilent)?.let {
+                "⚠ Ready, but sounds are silent right now: $it. Turn on \"$PLAY_ON_SILENT\" below to hear them anyway."
+            } ?: "Ready. You can close the app; it wakes up only when an SMS arrives."
         }
 
         for ((slotId, dir) in listOf(R.id.slot_sent to UpiParser.Direction.SENT, R.id.slot_received to UpiParser.Direction.RECEIVED)) {
@@ -256,7 +277,7 @@ class MainActivity : AppCompatActivity() {
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(iconButton(R.drawable.ic_play, "Play or stop ${sound.name}") {
-                SoundPlayer.toggle(this, sound.id, settings.playOnSilent)
+                preview(sound.id)
             })
             if (!sound.builtin) {
                 row.addView(iconButton(R.drawable.ic_delete, "Delete ${sound.name}") { confirmDelete(sound) })
@@ -296,7 +317,8 @@ class MainActivity : AppCompatActivity() {
                 val time = DateFormat.format("d MMM, h:mm a", Date(e.at))
                 val dir = if (e.direction == "SENT") "Sent" else "Received"
                 val amount = e.amount?.let { " ₹$it" } ?: ""
-                "$time · $dir$amount · ${e.sender ?: "?"} · ${e.note}"
+                val fix = if (e.note.startsWith("silent:")) " → turn on \"$PLAY_ON_SILENT\"" else ""
+                "$time · $dir$amount · ${e.sender ?: "?"} · ${e.note}$fix"
             }
         }
     }
