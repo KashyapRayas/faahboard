@@ -37,7 +37,7 @@ build() {
   (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest --console=plain >&2)
 
   mkdir -p "$OUT"
-  local apk="$OUT/upi-sound-$slug-$short.apk"
+  local apk="$OUT/faahboard-$slug-$short.apk"
   cp "$ROOT/android/app/build/outputs/apk/release/app-release.apk" "$apk"
   local signer
   signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ 2>/dev/null | sort -V | tail -1)apksigner
@@ -61,7 +61,7 @@ publish() {
   } > "$body"
   # The tag points at the default branch: the commit under test is not pushed until the build is approved, and a
   # release cannot tag a commit GitHub does not have. The notes name the real commit.
-  gh release create "$tag" "$apk#UpiSound-test-$short.apk" --repo "$REPO" --prerelease --latest=false \
+  gh release create "$tag" "$apk#Faahboard-test-$short.apk" --repo "$REPO" --prerelease --latest=false \
     --title "Test build: $branch ($short)" --notes-file "$body" >/dev/null
   rm -f "$body"
   url=$(gh release view "$tag" --repo "$REPO" --json url --jq '.url')
@@ -81,7 +81,7 @@ clean() {
     while read -r tag; do
       gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag && echo "deleted $tag"
     done
-  rm -f "$OUT"/upi-sound-"$s"-*.apk "$OUT"/test-apk-"$s"-*-link.txt
+  rm -f "$OUT"/faahboard-"$s"-*.apk "$OUT"/upi-sound-"$s"-*.apk "$OUT"/test-apk-"$s"-*-link.txt
 }
 
 case ${1:-} in

@@ -53,6 +53,13 @@ The owner asked for four changes:
 - **Faah-flavoured copy** where it doesn't cost clarity:
   - The empty Recent says "No payments yet. Your next UPI payment goes faaah."
   - Status and alerts stay plain.
+- **Amount rules** (asked for mid-build): any sound can have a minimum for money sent and one for money received
+  ("Big money sent: ₹500 or more").
+  - A payment at or above it plays that sound instead of the usual one, and the highest matching minimum wins.
+  - The usual sound (the defaults unless changed) plays for everything else and for SMS with no amount.
+  - The Sounds rows show "Faaah · Bell from ₹500" (or "· 2 amount rules"), and Recent names the sound that played
+    ("Played Bell · volume 3/7").
+  - Renaming a sound keeps its rules; removing a sound removes them.
 - **README** is rewritten as Faahboard: what it is, the defaults, how to add your own sounds (the table above),
   install, and troubleshooting. The iPhone guide points at the two new built-ins.
 
@@ -66,6 +73,8 @@ The owner asked for four changes:
   - `import` validates size, playability and length, and deletes the copy on failure.
   - `rename(id, name)` returns the new id.
   - The pure rules (`tidyName`, `check`) are unit-tested.
+- `AmountRule`: `pick` (the highest matching minimum, skipping removed sounds) and a line-based encoding, unit-tested.
+  `Settings.soundFor(direction, amount)` is what `SmsReceiver` plays.
 - `Settings.sentSound`/`receivedSound` fall back to the event's default when the stored id is unknown: a removed
   built-in or a deleted file. `receivedEnabled` defaults to true.
 - `MainActivity`:
@@ -80,7 +89,8 @@ The owner asked for four changes:
 
 ## Checks
 
-- Unit tests: `SoundRulesTest` (name tidying, limits, error text).
+- Unit tests: `SoundRulesTest` (name tidying, limits, error text), `AmountRuleTest` (inclusive minimum, highest wins,
+  per direction, no amount, removed sounds, encoding).
 - Existing tests still pass, with 0 lint errors.
 - Emulator:
   - Defaults on a fresh install.
@@ -94,4 +104,5 @@ The owner asked for four changes:
 2. Money received plays the cash register; money sent plays Faaah.
 3. Soundboard → Add: a short clip is added; a song is refused with a clear message.
 4. Tap your sound → Play for money sent → pay → it plays.
-5. Tap your sound → Remove → money sent goes back to Faaah.
+5. Tap a sound → Big money sent → ₹500. Pay ₹500 or more: that sound plays. Pay less: Faaah plays.
+6. Tap your sound → Remove → money sent goes back to Faaah.
