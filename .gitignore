@@ -1,0 +1,10 @@
+# Builds (APKs are shared as GitHub releases, not committed)
+*.apk
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Local tooling
+.claude/
+.DS_Store
