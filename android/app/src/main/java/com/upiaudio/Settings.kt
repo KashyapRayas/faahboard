@@ -7,6 +7,7 @@ import org.json.JSONObject
 /** All app state lives in one small SharedPreferences file. */
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("upi_audio", Context.MODE_PRIVATE)
+    private val library by lazy { SoundLibrary(context.applicationContext) }
 
     /**
      * Calls [onChange] on the main thread when Recent changes, e.g. a payment arrives while the screen is open.
@@ -28,16 +29,21 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("sent_enabled", v).apply()
 
     var receivedEnabled: Boolean
-        get() = prefs.getBoolean("received_enabled", false)
+        get() = prefs.getBoolean("received_enabled", true)
         set(v) = prefs.edit().putBoolean("received_enabled", v).apply()
 
+    // A stored sound that no longer exists (a removed file, or the old Cha-ching and Chime built-ins) falls back to
+    // that event's default: Faaah for money sent, Cash register for money received.
     var sentSound: String
-        get() = prefs.getString("sent_sound", SoundLibrary.BUILTIN_FAAAH)!!
+        get() = soundOrDefault("sent_sound", UpiParser.Direction.SENT)
         set(v) = prefs.edit().putString("sent_sound", v).apply()
 
     var receivedSound: String
-        get() = prefs.getString("received_sound", SoundLibrary.BUILTIN_CHIME)!!
+        get() = soundOrDefault("received_sound", UpiParser.Direction.RECEIVED)
         set(v) = prefs.edit().putString("received_sound", v).apply()
+
+    private fun soundOrDefault(key: String, direction: UpiParser.Direction): String =
+        prefs.getString(key, null)?.takeIf { library.isKnown(it) } ?: SoundLibrary.defaultFor(direction)
 
     /** Play through the alarm stream, which is heard even when the ringer is on silent/vibrate. */
     var playOnSilent: Boolean
@@ -58,10 +64,46 @@ class Settings(context: Context) {
         UpiParser.Direction.RECEIVED -> receivedEnabled
     }
 
+    /** The event's usual sound: it plays for every payment that no [AmountRule] catches. */
     fun soundFor(direction: UpiParser.Direction) = when (direction) {
         UpiParser.Direction.SENT -> sentSound
         UpiParser.Direction.RECEIVED -> receivedSound
     }
+
+    /** The sound for a payment of [amount]: the highest matching amount rule, else the usual sound. */
+    fun soundFor(direction: UpiParser.Direction, amount: String?): String =
+        AmountRule.pick(amountRules, direction, amount, library::isKnown) ?: soundFor(direction)
+
+    /** Amount rules whose sound still exists. */
+    val amountRules: List<AmountRule>
+        get() = AmountRule.decode(prefs.getString("amount_rules", null)).filter { library.isKnown(it.soundId) }
+
+    fun ruleFor(soundId: String, direction: UpiParser.Direction): AmountRule? =
+        amountRules.firstOrNull { it.soundId == soundId && it.direction == direction }
+
+    /** Sets or (with a null [min]) removes [soundId]'s rule for [direction]. */
+    fun setRule(soundId: String, direction: UpiParser.Direction, min: Long?) {
+        val rest = amountRules.filterNot { it.soundId == soundId && it.direction == direction }
+        saveRules(if (min == null) rest else rest + AmountRule(direction, soundId, min))
+    }
+
+    /** Keeps a renamed sound's usual-sound picks and amount rules. */
+    fun soundRenamed(oldId: String, newId: String) {
+        if (prefs.getString("sent_sound", null) == oldId) sentSound = newId
+        if (prefs.getString("received_sound", null) == oldId) receivedSound = newId
+        saveRules(AmountRule.decode(prefs.getString("amount_rules", null)).map {
+            if (it.soundId == oldId) it.copy(soundId = newId) else it
+        })
+    }
+
+    /** Forgets a removed sound: its events go back to their defaults and its amount rules go. */
+    fun soundRemoved(id: String) {
+        if (prefs.getString("sent_sound", null) == id) prefs.edit().remove("sent_sound").apply()
+        if (prefs.getString("received_sound", null) == id) prefs.edit().remove("received_sound").apply()
+        saveRules(AmountRule.decode(prefs.getString("amount_rules", null)).filterNot { it.soundId == id })
+    }
+
+    private fun saveRules(rules: List<AmountRule>) = prefs.edit().putString("amount_rules", AmountRule.encode(rules)).apply()
 
     /**
      * Some banks send two SMS for one payment (bank alert + UPI app alert).
@@ -112,9 +154,16 @@ class Settings(context: Context) {
          * "played (notification volume 3/7)". The full note stays in the screen-reader description.
          */
         fun summary(): String {
-            val inner = Regex("\\((.*)\\)").find(note)?.groupValues?.get(1)
+            // The last bracketed part: "played Song (2) (notification volume 3/7)" → "notification volume 3/7".
+            val inner = Regex("\\(([^()]*)\\)\\s*$").find(note)?.groupValues?.get(1)
             return when (outcome()) {
-                Outcome.PLAYED -> inner?.let { "Played · " + it.removePrefix("notification ").removePrefix("alarm ") } ?: "Played"
+                Outcome.PLAYED -> {
+                    // Notes from before sounds were named read "played (notification volume 3/7)".
+                    val rest = note.removePrefix("played")
+                    val sound = (if (inner != null) rest.substringBeforeLast(" (", "") else rest).trim()
+                    "Played" + (if (sound.isEmpty()) "" else " $sound") +
+                        (inner?.let { " · " + it.removePrefix("notification ").removePrefix("alarm ") } ?: "")
+                }
                 Outcome.SILENT -> "Silent: " + note.removePrefix("silent:").trim()
                 Outcome.SKIPPED -> if (inner?.contains("duplicate") == true) "Skipped · duplicate SMS" else "Skipped"
                 Outcome.FAILED -> "Couldn't play"

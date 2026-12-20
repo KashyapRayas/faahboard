@@ -7,14 +7,14 @@
 #   scripts/test-apk.sh clean [branch]        Deletes the branch's test pre-releases and their tags.
 #
 # The APK is signed with the debug key, so each test build installs over the last one and keeps its settings and sounds.
-# Pre-releases are never "latest".
+# Pre-releases are never "latest": the stable channel is scripts/release.sh.
 #
 # Needs the Android SDK and JDK 17+ (defaults below; override with ANDROID_HOME and JAVA_HOME), and gh signed in to an
 # account that can write to the repo (GH_TOKEN works too). Gradle and gh reach the network, so run it outside Claude
 # Code's sandbox.
 set -euo pipefail
 
-REPO=${UPI_SOUND_REPO:-KashyapRayas/upi-audio}
+REPO=${UPI_SOUND_REPO:-KashyapRayas/faahboard}
 ROOT=$(git rev-parse --show-toplevel)
 OUT=${UPI_SOUND_TEST_APK_DIR:-$ROOT/.claude/test-apks}
 branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)
@@ -34,10 +34,10 @@ build() {
 
   # Sign with the standard ~/.android/debug.keystore so every build installs over the last. An ANDROID_USER_HOME left
   # over from emulator work would silently switch to a different debug key.
-  (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest --console=plain >&2)
+  (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest -PappVersionName="test-$short" --console=plain >&2)
 
   mkdir -p "$OUT"
-  local apk="$OUT/upi-sound-$slug-$short.apk"
+  local apk="$OUT/faahboard-$slug-$short.apk"
   cp "$ROOT/android/app/build/outputs/apk/release/app-release.apk" "$apk"
   local signer
   signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ 2>/dev/null | sort -V | tail -1)apksigner
@@ -61,7 +61,7 @@ publish() {
   } > "$body"
   # The tag points at the default branch: the commit under test is not pushed until the build is approved, and a
   # release cannot tag a commit GitHub does not have. The notes name the real commit.
-  gh release create "$tag" "$apk#UpiSound-test-$short.apk" --repo "$REPO" --prerelease --latest=false \
+  gh release create "$tag" "$apk#Faahboard-test-$short.apk" --repo "$REPO" --prerelease --latest=false \
     --title "Test build: $branch ($short)" --notes-file "$body" >/dev/null
   rm -f "$body"
   url=$(gh release view "$tag" --repo "$REPO" --json url --jq '.url')
@@ -81,7 +81,7 @@ clean() {
     while read -r tag; do
       gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag && echo "deleted $tag"
     done
-  rm -f "$OUT"/upi-sound-"$s"-*.apk "$OUT"/test-apk-"$s"-*-link.txt
+  rm -f "$OUT"/faahboard-"$s"-*.apk "$OUT"/upi-sound-"$s"-*.apk "$OUT"/test-apk-"$s"-*-link.txt
 }
 
 case ${1:-} in

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Opened by tapping a sound on the Soundboard: play it, choose what it plays for, and (for your own sounds) rename or
+    remove it. Removal lives here, behind a confirmation, rather than as an icon in the list.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/grabber" />
+
+    <TextView
+        android:id="@+id/sheet_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:accessibilityHeading="true"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:textAppearance="@style/Text.Heading" />
+
+    <TextView
+        android:id="@+id/sheet_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="8dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:textAppearance="@style/Text.Meta" />
+
+    <LinearLayout android:id="@+id/action_play" style="@style/Row" android:background="?attr/selectableItemBackground">
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_play"
+            app:tint="@color/primary" />
+        <TextView style="@style/RowTitle" android:layout_width="0dp" android:layout_weight="1" android:text="Play" />
+    </LinearLayout>
+
+    <View style="@style/Divider" />
+
+    <LinearLayout android:id="@+id/action_sent" style="@style/Row" android:background="?attr/selectableItemBackground">
+        <ImageView
+            android:id="@+id/action_sent_check"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_check"
+            app:tint="@color/primary" />
+        <LinearLayout style="@style/RowText">
+            <TextView style="@style/RowTitle" android:text="Play for money sent" />
+            <TextView android:id="@+id/action_sent_sub" style="@style/RowSub" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/action_received" style="@style/Row" android:background="?attr/selectableItemBackground">
+        <ImageView
+            android:id="@+id/action_received_check"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_check"
+            app:tint="@color/primary" />
+        <LinearLayout style="@style/RowText">
+            <TextView style="@style/RowTitle" android:text="Play for money received" />
+            <TextView android:id="@+id/action_received_sub" style="@style/RowSub" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Amount rules: this sound plays instead of the usual one for payments of at least this much. -->
+    <View style="@style/Divider" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:lineHeight="18sp"
+        android:text="Big payments: plays instead of the usual sound from the amount you set. The highest matching amount wins."
+        android:textAppearance="@style/Text.Caption" />
+
+    <LinearLayout android:id="@+id/action_min_sent" style="@style/Row" android:background="?attr/selectableItemBackground">
+        <TextView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:text="₹"
+            android:textColor="@color/text_muted"
+            android:textSize="18sp" />
+        <LinearLayout style="@style/RowText">
+            <TextView style="@style/RowTitle" android:text="Big money sent" />
+            <TextView android:id="@+id/action_min_sent_sub" style="@style/RowSub" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/action_min_received" style="@style/Row" android:background="?attr/selectableItemBackground">
+        <TextView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:text="₹"
+            android:textColor="@color/text_muted"
+            android:textSize="18sp" />
+        <LinearLayout style="@style/RowText">
+            <TextView style="@style/RowTitle" android:text="Big money received" />
+            <TextView android:id="@+id/action_min_received_sub" style="@style/RowSub" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/own_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <View style="@style/Divider" />
+
+        <LinearLayout android:id="@+id/action_rename" style="@style/Row" android:background="?attr/selectableItemBackground">
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_edit"
+                app:tint="@color/text_muted" />
+            <TextView style="@style/RowTitle" android:layout_width="0dp" android:layout_weight="1" android:text="Rename" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/action_remove" style="@style/Row" android:background="?attr/selectableItemBackground">
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_delete"
+                app:tint="@color/danger" />
+            <TextView
+                style="@style/RowTitle"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="Remove from soundboard"
+                android:textColor="@color/danger" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/builtin_note"
+        android:lineHeight="18sp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="Built-in sounds can't be renamed or removed."
+        android:textAppearance="@style/Text.Caption" />
+</LinearLayout>

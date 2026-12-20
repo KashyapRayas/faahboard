@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A sound in My sounds or in the sound sheet: name, where it is used, ▶, and delete for added files. -->
+<!-- A sound on the Soundboard or in the sound sheet: name, length and where it plays, then ▶. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/sound_row"
@@ -25,9 +25,4 @@
         style="@style/IconButton"
         app:icon="@drawable/ic_play" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/sound_delete"
-        style="@style/IconButton"
-        android:visibility="gone"
-        app:icon="@drawable/ic_delete" />
 </LinearLayout>
