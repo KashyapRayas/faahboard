@@ -130,8 +130,7 @@ There are two channels, both on this repo's [Releases](https://github.com/Kashya
 | **Stable** | Tagged versions (`v1.0.0`, …) built from `main`, marked **Latest** | [Latest release](https://github.com/KashyapRayas/faahboard/releases/latest); the APK is always at [`releases/latest/download/Faahboard.apk`](https://github.com/KashyapRayas/faahboard/releases/latest/download/Faahboard.apk) |
 | **Test** | Pre-releases titled *Test build: branch (commit)*, for trying a change before it merges. Deleted after the merge | Listed under Releases as *Pre-release* |
 
-Every build installs over the one before, stable or test, and keeps your sounds and settings. The repo is private, so
-the links need a GitHub account with access.
+Every build installs over the one before, stable or test, and keeps your sounds and settings.
 
 To publish a stable release from an up-to-date `main`:
 
