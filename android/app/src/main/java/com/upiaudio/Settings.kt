@@ -8,6 +8,17 @@ import org.json.JSONObject
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("upi_audio", Context.MODE_PRIVATE)
 
+    /**
+     * Calls [onChange] on the main thread when Recent changes, e.g. a payment arrives while the screen is open.
+     * Keep the returned listener referenced (SharedPreferences holds it weakly) and pass it to [unwatchLog].
+     */
+    fun watchLog(onChange: () -> Unit) =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "log") onChange() }
+            .also { prefs.registerOnSharedPreferenceChangeListener(it) }
+
+    fun unwatchLog(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", true)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
@@ -95,6 +106,21 @@ class Settings(context: Context) {
             note.startsWith("couldn't") -> Outcome.FAILED
             else -> Outcome.PENDING
         }
+
+        /**
+         * The note, short enough for one line in the Recent list, e.g. "Played · volume 3/7" for
+         * "played (notification volume 3/7)". The full note stays in the screen-reader description.
+         */
+        fun summary(): String {
+            val inner = Regex("\\((.*)\\)").find(note)?.groupValues?.get(1)
+            return when (outcome()) {
+                Outcome.PLAYED -> inner?.let { "Played · " + it.removePrefix("notification ").removePrefix("alarm ") } ?: "Played"
+                Outcome.SILENT -> "Silent: " + note.removePrefix("silent:").trim()
+                Outcome.SKIPPED -> if (inner?.contains("duplicate") == true) "Skipped · duplicate SMS" else "Skipped"
+                Outcome.FAILED -> "Couldn't play"
+                Outcome.PENDING -> if (note.startsWith("starting")) "Starting…" else note.replaceFirstChar { it.uppercase() }
+            }
+        }
     }
 
     fun addLog(entry: LogEntry) {
@@ -128,5 +154,18 @@ class Settings(context: Context) {
         }
     }
 
-    fun clearLog() = prefs.edit().remove("log").apply()
+    /** Empties Recent and returns what it held, for Undo. */
+    fun clearLog(): String {
+        val old = prefs.getString("log", "[]") ?: "[]"
+        prefs.edit().remove("log").apply()
+        return old
+    }
+
+    /** Puts back what [clearLog] returned, after anything logged since, keeping the newest first. */
+    fun restoreLog(saved: String) {
+        val merged = JSONArray(prefs.getString("log", "[]"))
+        val old = JSONArray(saved)
+        for (i in 0 until old.length()) if (merged.length() < 20) merged.put(old.get(i))
+        prefs.edit().putString("log", merged.toString()).apply()
+    }
 }

@@ -26,6 +26,7 @@
 
     <color name="toast">#121312</color>
     <color name="on_toast">#EEF2F0</color>
+    <color name="toast_action">#4EDF88</color> <!-- 10.85:1 on toast -->
 
     <color name="icon_bg">#121312</color>
 </resources>

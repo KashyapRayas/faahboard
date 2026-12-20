@@ -135,4 +135,7 @@ Nothing changes in detection, playback, settings storage or the receiver.
 6. **My sounds → Add** adds a file. It shows up with a delete button.
 7. **Test with a message** opens a sheet with the sample SMS. Test shows "Detected: Money sent · ₹150.00" and plays it.
 8. Make a payment. Recent, right under Sounds, shows it as a row with a green dot, the amount, and "played" in the
-   line below. With more than three payments, "Show N more" expands the list.
+   line below, on one line. With more than three payments, "Show N more" expands the list. A payment that arrives
+   while the app is open shows up without leaving the screen.
+9. **Recent → Clear** empties the list; **Undo** on the toast brings it all back.
+10. Text lines up down the left edge (title, group headers, row text) and switches line up on the right.

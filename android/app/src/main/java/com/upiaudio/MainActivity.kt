@@ -91,6 +91,8 @@ class MainActivity : AppCompatActivity() {
         override fun onChange(selfChange: Boolean) = refresh()
     }
 
+    private var logWatcher: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     private val masterSwitch by lazy { findViewById<MaterialSwitch>(R.id.master_switch) }
     private val silentSwitch by lazy { findViewById<MaterialSwitch>(R.id.silent_switch) }
 
@@ -133,7 +135,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.test_row).setOnClickListener { showTestSheet() }
         findViewById<View>(R.id.battery_row).setOnClickListener { askBatteryExemption() }
         findViewById<View>(R.id.app_settings_row).setOnClickListener { openAppSettings() }
-        findViewById<MaterialButton>(R.id.clear_log).setOnClickListener { settings.clearLog(); refresh() }
+        findViewById<MaterialButton>(R.id.clear_log).setOnClickListener {
+            val saved = settings.clearLog()
+            showAllLog = false
+            refresh()
+            Snackbar.make(findViewById(R.id.root), "Recent cleared", Snackbar.LENGTH_LONG)
+                .setAction("Undo") { settings.restoreLog(saved); refresh() }
+                .show()
+        }
     }
 
     override fun onResume() {
@@ -143,12 +152,15 @@ class MainActivity : AppCompatActivity() {
         for (key in listOf("mode_ringer", "zen_mode")) {
             contentResolver.registerContentObserver(AndroidSettings.Global.getUriFor(key), false, volumeObserver)
         }
+        logWatcher = settings.watchLog { renderLog() }
         refresh()
     }
 
     override fun onPause() {
         super.onPause()
         contentResolver.unregisterContentObserver(volumeObserver)
+        logWatcher?.let { settings.unwatchLog(it) }
+        logWatcher = null
         SoundPlayer.stop(this)
     }
 
@@ -251,7 +263,7 @@ class MainActivity : AppCompatActivity() {
             }
             is UpiParser.Result.Match -> {
                 val what = label(r.txn.direction).replaceFirstChar { it.uppercase() }
-                val amount = r.txn.amount?.let { " · ₹$it" } ?: ""
+                val amount = r.txn.amount?.let { " · " + rupees(it) } ?: ""
                 out.setTextColor(getColor(R.color.text))
                 if (settings.isEnabled(r.txn.direction)) {
                     out.text = "Detected: $what$amount. Playing its sound."
@@ -338,8 +350,11 @@ class MainActivity : AppCompatActivity() {
         volumeControlStream = stream
         val audio = getSystemService(AudioManager::class.java)
         val low = audio.getStreamVolume(stream) * 2 < audio.getStreamMaxVolume(stream)
-        findViewById<TextView>(R.id.volume_text).text =
-            AudioCheck.volumeText(this, settings.playOnSilent).replaceFirstChar { it.uppercase() } + if (low) " · low" else ""
+        findViewById<TextView>(R.id.volume_text).apply {
+            text = AudioCheck.volumeText(this@MainActivity, settings.playOnSilent).replaceFirstChar { it.uppercase() } +
+                if (low) " · low" else ""
+            setTextColor(getColor(if (low) R.color.warning else R.color.text_muted))
+        }
 
         renderStatus()
 
@@ -450,14 +465,15 @@ class MainActivity : AppCompatActivity() {
             if (i > 0) list.addView(divider(list))
             val row = layoutInflater.inflate(R.layout.row_log, list, false)
             val dir = if (e.direction == "SENT") "Sent" else "Received"
-            val title = dir + (e.amount?.let { " ₹$it" } ?: "")
+            val title = dir + (e.amount?.let { " " + rupees(it) } ?: "")
             val color = when (e.outcome()) {
                 Settings.LogEntry.Outcome.PLAYED -> R.color.primary
                 Settings.LogEntry.Outcome.SILENT, Settings.LogEntry.Outcome.FAILED -> R.color.warning
                 Settings.LogEntry.Outcome.SKIPPED, Settings.LogEntry.Outcome.PENDING -> R.color.text_muted
             }
             // The outcome is written out in the second line, so the dot's colour is never the only signal.
-            val sub = "${e.sender ?: "Unknown sender"} · ${e.note.replaceFirstChar { it.uppercase() }}"
+            // Outcome first, as it's what the row is for; the full note is in the screen-reader description.
+            val sub = "${e.summary()} · ${e.sender ?: "unknown sender"}"
             val time = DateFormat.format(if (DateUtils.isToday(e.at)) "h:mm a" else "d MMM", Date(e.at)).toString()
             row.findViewById<ImageView>(R.id.log_dot).imageTintList = ColorStateList.valueOf(getColor(color))
             row.findViewById<TextView>(R.id.log_title).text = title
@@ -467,7 +483,8 @@ class MainActivity : AppCompatActivity() {
             }
             row.findViewById<TextView>(R.id.log_time).text = time
             ViewCompat.setScreenReaderFocusable(row, true)
-            row.contentDescription = "$title, ${DateFormat.format("d MMM, h:mm a", Date(e.at))}. $sub"
+            row.contentDescription =
+                "$title, ${DateFormat.format("d MMM, h:mm a", Date(e.at))}. ${e.note.replaceFirstChar { it.uppercase() }}. From ${e.sender ?: "an unknown sender"}"
             list.addView(row)
         }
     }
@@ -481,6 +498,14 @@ class MainActivity : AppCompatActivity() {
         val attrs = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
         return attrs.getResourceId(0, 0).also { attrs.recycle() }
     }
+
+    /** "1200.00" → "₹1,200.00", Indian digit grouping (₹1,00,000.00 for a lakh). */
+    private fun rupees(amount: String): String =
+        amount.replace(",", "").toBigDecimalOrNull()?.let {
+            "₹" + java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN")).apply {
+                minimumFractionDigits = 2; maximumFractionDigits = 2
+            }.format(it)
+        } ?: "₹$amount"
 
     private fun sentence(reason: String) = reason.replaceFirstChar { it.uppercase() } + "."
 

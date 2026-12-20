@@ -23,4 +23,5 @@
 
     <color name="toast">#EEF2F0</color>
     <color name="on_toast">#121312</color>
+    <color name="toast_action">#005C47</color> <!-- 7.09:1 on toast -->
 </resources>
