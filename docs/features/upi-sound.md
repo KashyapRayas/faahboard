@@ -47,6 +47,23 @@ flowchart LR
 | `ios-shortcut/README.md` | iPhone Shortcuts automation guide |
 | `scripts/test-apk.sh` | Build and share test APKs as GitHub pre-releases |
 
+## Design review
+
+Reviewed with the `ux-design` skill (`emil-design-eng` and the animation skills are not installed here; the screen has
+no motion). Fixed before the test build:
+
+- **Permission dead end (S2).** After two denials, or when Android blocks SMS access for a sideloaded app, *Allow SMS
+  access* did nothing. It now opens the app's settings page, where both the permission and *Allow restricted
+  settings* live.
+- **Add-from-picker didn't select (S2).** *Choose sound → + Add a new sound…* now selects the new sound for that event.
+- **Preview couldn't be stopped (S3).** Tapping play on the sound that is playing stops it.
+- **Contrast and palette (S2).** Only `colorPrimary` was set, so Material's purple defaults showed through and the green
+  text measured 2.47:1 on dark cards and 3.83:1 on light ones. A full green palette for light and dark now measures
+  4.94:1 and 7.01:1.
+- **Switch state lost on restore (S2, found on the emulator).** Both event cards share one layout, so Android restored
+  one card's switch into the other after the process was killed. Switches no longer save view state; settings are the
+  source of truth.
+
 ## Out of scope
 
 - Play Store distribution (Google allows SMS permissions only for default SMS apps).
@@ -58,10 +75,12 @@ flowchart LR
 1. Install the APK. Open UPI Sound and tap **Allow SMS access**. The warning disappears and the status says Ready.
 2. Under Money sent, tap **Preview**. Faaah plays.
 3. Tap **Add sounds**, pick an audio file. It appears under My sounds with a delete button.
-4. Choose it for Money sent, then switch back to Faaah.
-5. In **Test with a message**, tap **Test** on the sample. It says "Detected: Money sent · ₹150.00" and plays Faaah.
-6. Paste a real UPI SMS from your bank and tap **Test**. It is detected.
-7. Close the app (swipe it away from recents). Make a small UPI payment. Faaah plays when the bank SMS arrives, and
+4. Under Money sent, tap **Choose sound → + Add a new sound…** and pick a file. Money sent now shows that sound.
+   Tap **Choose sound** again and pick Faaah to switch back.
+5. Tap **Preview**, then tap it again straight away. The sound stops.
+6. In **Test with a message**, tap **Test** on the sample. It says "Detected: Money sent · ₹150.00" and plays Faaah.
+7. Paste a real UPI SMS from your bank and tap **Test**. It is detected.
+8. Close the app (swipe it away from recents). Make a small UPI payment. Faaah plays when the bank SMS arrives, and
    the payment shows under **Recent**.
-8. On Xiaomi, Vivo, Oppo, Realme or OnePlus: if step 7 stays silent, turn on Autostart via **Open app settings** and try
+9. On Xiaomi, Vivo, Oppo, Realme or OnePlus: if step 7 stays silent, turn on Autostart via **Open app settings** and try
    again.
