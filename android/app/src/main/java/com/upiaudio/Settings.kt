@@ -84,7 +84,18 @@ class Settings(context: Context) {
         }
     }
 
-    data class LogEntry(val at: Long, val direction: String, val amount: String?, val sender: String?, val note: String)
+    data class LogEntry(val at: Long, val direction: String, val amount: String?, val sender: String?, val note: String) {
+        enum class Outcome { PLAYED, SILENT, SKIPPED, FAILED, PENDING }
+
+        /** What happened, read back from the note the receiver wrote, for the Recent list's status dot. */
+        fun outcome(): Outcome = when {
+            note.startsWith("played") -> Outcome.PLAYED
+            note.startsWith("silent") -> Outcome.SILENT
+            note.startsWith("skipped") -> Outcome.SKIPPED
+            note.startsWith("couldn't") -> Outcome.FAILED
+            else -> Outcome.PENDING
+        }
+    }
 
     fun addLog(entry: LogEntry) {
         val list = JSONArray()
