@@ -1,37 +1,234 @@
-<resources>
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The design library, after Pulse Mobile (KashyapRayas/pulse-mobile: tailwind.config.js, docs/design/linear-mobile.md):
+    Linear's phone type scale (24 / 17 / 16 / 14 / 13), a 4 dp grid, 10 dp cards with a 1 dp rim, 8 dp buttons with
+    a 44 dp minimum, rows of 48 dp, small muted group headers, and one accent colour.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
     <style name="Theme.UpiAudio" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
         <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
-        <item name="colorSecondary">@color/secondary</item>
-        <item name="colorOnSecondary">@color/on_secondary</item>
-        <item name="colorSecondaryContainer">@color/secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/on_surface</item>
-        <item name="colorSurfaceContainerHighest">@color/surface_container_highest</item>
-        <item name="android:colorBackground">@color/surface</item>
+        <item name="colorSecondary">@color/primary</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <item name="colorSecondaryContainer">@color/fill</item>
+        <item name="colorOnSecondaryContainer">@color/text</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/card</item>
+        <item name="colorSurfaceContainerHighest">@color/fill</item>
+        <item name="colorOutline">@color/control_outline</item>
+        <item name="colorOutlineVariant">@color/divider</item>
+        <item name="colorError">@color/danger</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_muted</item>
+        <item name="android:statusBarColor" tools:targetApi="34">@android:color/transparent</item>
+        <item name="materialSwitchStyle">@style/Switch</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.UpiAudio.BottomSheet</item>
+        <item name="snackbarStyle">@style/Toast</item>
+        <item name="snackbarTextViewStyle">@style/Toast.Text</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.UpiAudio.Dialog</item>
     </style>
 
-    <style name="Card" parent="Widget.Material3.CardView.Filled">
+    <!-- Type: Pulse's scale (label 12, caption 13, meta 14, body 16, heading 17, title 24) with its optical tracking. -->
+    <style name="Text" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="fontFamily">sans-serif</item>
+    </style>
+    <style name="Text.Title">
+        <item name="android:textSize">24sp</item>
+        <item name="lineHeight">30sp</item>
+        <item name="android:letterSpacing">-0.019</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Text.Heading">
+        <item name="android:textSize">17sp</item>
+        <item name="lineHeight">24sp</item>
+        <item name="android:letterSpacing">-0.013</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Text.Body">
+        <item name="android:textSize">16sp</item>
+        <item name="lineHeight">22sp</item>
+        <item name="android:letterSpacing">-0.011</item>
+    </style>
+    <style name="Text.Body.Medium">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Text.Meta">
+        <item name="android:textSize">14sp</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:letterSpacing">-0.006</item>
+        <item name="android:textColor">@color/text_muted</item>
+    </style>
+    <style name="Text.Meta.Medium">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Text.Caption">
+        <item name="android:textSize">13sp</item>
+        <item name="lineHeight">18sp</item>
+        <item name="android:letterSpacing">-0.002</item>
+        <item name="android:textColor">@color/text_muted</item>
+    </style>
+
+    <!-- A group of rows on one card: 10 dp corners, a 1 dp rim, no shadow (Pulse's CARD_CLASS). -->
+    <style name="Card" parent="Widget.Material3.CardView.Outlined">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginBottom">12dp</item>
-        <item name="contentPadding">16dp</item>
+        <item name="cardBackgroundColor">@color/card</item>
+        <item name="strokeColor">@color/card_rim</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardCornerRadius">10dp</item>
+        <item name="cardElevation">0dp</item>
     </style>
 
-    <style name="CardTitle">
-        <item name="android:layout_width">wrap_content</item>
+    <!-- The small muted label over a group ("Playback"), as Linear's "Recently viewed". -->
+    <style name="GroupHeader">
+        <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">@style/Text.Meta.Medium</item>
+        <item name="android:accessibilityHeading" tools:targetApi="28">true</item>
     </style>
-
-    <style name="Hint">
+    <style name="GroupHeaderRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">4dp</item>
-        <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <!-- A row in a card: 16 dp sides, 48 dp minimum, title over an optional muted line, a trailing control. -->
+    <style name="Row">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="RowText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="RowTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/Text.Body.Medium</item>
+    </style>
+    <style name="RowSub">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textAppearance">@style/Text.Meta</item>
+    </style>
+    <!-- A hairline between rows, inset from the start like Linear's grouped lists. -->
+    <style name="Divider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:background">@color/divider</item>
+    </style>
+
+    <!-- Buttons: 8 dp corners, 44 dp minimum, medium 16 label, no shadow or caps (Pulse's Button, size "touch"). -->
+    <style name="Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="android:textAppearance">@style/Text.Body.Medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="elevation">0dp</item>
+    </style>
+    <!-- A quiet action in a group header or row ("Clear", "Adjust"): accent text, 44 dp tall touch area. -->
+    <style name="Button.Ghost" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="android:textAppearance">@style/Text.Meta.Medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/primary</item>
+    </style>
+    <!-- A 48 dp round icon button (▶, delete). -->
+    <style name="IconButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="iconTint">@color/text_secondary</item>
+        <item name="iconSize">22dp</item>
+    </style>
+
+    <style name="Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/switch_track</item>
+        <item name="thumbTint">@color/switch_thumb</item>
+        <item name="trackDecorationTint">@color/control_outline</item>
+    </style>
+
+    <!-- Toasts are a compact pill above the bottom edge (Pulse's Toast). -->
+    <style name="Toast" parent="Widget.Material3.Snackbar">
+        <item name="backgroundTint">@color/toast</item>
+        <item name="shapeAppearance">@style/Shape.Pill</item>
+        <item name="android:layout_margin">16dp</item>
+    </style>
+    <style name="Toast.Text" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textColor">@color/on_toast</item>
+        <item name="android:textAppearance">@style/Text.Meta</item>
+    </style>
+    <style name="Shape.Pill" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Sheets: 24 dp top corners on the card colour, with a grabber. -->
+    <style name="ThemeOverlay.UpiAudio.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Sheet</item>
+        <item name="android:navigationBarColor" tools:targetApi="34">@color/card</item>
+    </style>
+    <style name="Sheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/card</item>
+        <item name="shapeAppearance">@style/Shape.Sheet</item>
+    </style>
+    <style name="Shape.Sheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="ThemeOverlay.UpiAudio.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurfaceContainerHigh">@color/card</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/Shape.Dialog</item>
+    </style>
+    <style name="Shape.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 </resources>
