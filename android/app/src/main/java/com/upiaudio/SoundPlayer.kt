@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -12,6 +13,10 @@ import android.util.Log
 /** Plays one sound at a time. Briefly ducks music or video that is already playing. */
 object SoundPlayer {
     private const val TAG = "UpiAudio"
+
+    /** "Make sounds louder": +6 dB. LoudnessEnhancer compresses peaks instead of clipping them. */
+    private const val BOOST_MILLIBELS = 600
+    private var enhancer: LoudnessEnhancer? = null
     private var current: MediaPlayer? = null
     private var currentId: String? = null
     private var focus: AudioFocusRequest? = null
@@ -45,6 +50,11 @@ object SoundPlayer {
                 }
             }
             player.setOnPreparedListener {
+                if (Settings(app).louder) {
+                    enhancer = runCatching {
+                        LoudnessEnhancer(it.audioSessionId).apply { setTargetGain(BOOST_MILLIBELS); enabled = true }
+                    }.onFailure { e -> Log.w(TAG, "Loudness boost unavailable", e) }.getOrNull()
+                }
                 requestFocus(app, attrs)
                 it.start()
                 onStarted(it.duration.toLong().coerceAtLeast(0))
@@ -75,6 +85,8 @@ object SoundPlayer {
         }
         current = null
         currentId = null
+        enhancer?.release()
+        enhancer = null
         focus?.let { context.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         focus = null
     }

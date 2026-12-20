@@ -4,6 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -115,6 +119,16 @@ class MainActivity : AppCompatActivity() {
             isChecked = settings.playOnSilent
             setOnCheckedChangeListener { _, on -> settings.playOnSilent = on; refresh() }
         }
+        findViewById<MaterialSwitch>(R.id.louder_switch).apply {
+            isChecked = settings.louder
+            setOnCheckedChangeListener { _, on -> settings.louder = on }
+        }
+        findViewById<MaterialButton>(R.id.volume_button).setOnClickListener {
+            // Shows the system slider for the volume the app's sounds actually use.
+            getSystemService(AudioManager::class.java).adjustStreamVolume(
+                AudioCheck.stream(settings.playOnSilent), AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI
+            )
+        }
         findViewById<MaterialSwitch>(R.id.bank_switch).apply {
             isChecked = settings.bankSendersOnly
             setOnCheckedChangeListener { _, on -> settings.bankSendersOnly = on }
@@ -133,13 +147,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.clear_log).setOnClickListener { settings.clearLog(); refresh() }
     }
 
+    // Keeps the volume line current while the user changes volume with the keys or the slider.
+    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = refresh()
+    }
+
     override fun onResume() {
         super.onResume()
+        contentResolver.registerContentObserver(AndroidSettings.System.CONTENT_URI, true, volumeObserver)
         refresh()
     }
 
     override fun onPause() {
         super.onPause()
+        contentResolver.unregisterContentObserver(volumeObserver)
         SoundPlayer.stop(this)
     }
 
@@ -236,6 +257,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
+        // Volume keys pressed in this screen change the volume the sounds use, not media volume.
+        volumeControlStream = AudioCheck.stream(settings.playOnSilent)
+        val audio = getSystemService(AudioManager::class.java)
+        val stream = AudioCheck.stream(settings.playOnSilent)
+        val low = audio.getStreamVolume(stream) * 2 < audio.getStreamMaxVolume(stream)
+        findViewById<TextView>(R.id.volume_text).text =
+            "Plays at ${AudioCheck.volumeText(this, settings.playOnSilent)}" + if (low) ", which is low" else ""
         val hasSms = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) ==
             PackageManager.PERMISSION_GRANTED
         findViewById<MaterialButton>(R.id.grant_button).visibility = if (hasSms) View.GONE else View.VISIBLE

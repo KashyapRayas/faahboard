@@ -33,6 +33,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("play_on_silent", false)
         set(v) = prefs.edit().putBoolean("play_on_silent", v).apply()
 
+    /** Adds a loudness boost on top of the phone's volume. */
+    var louder: Boolean
+        get() = prefs.getBoolean("louder", true)
+        set(v) = prefs.edit().putBoolean("louder", v).apply()
+
     var bankSendersOnly: Boolean
         get() = prefs.getBoolean("bank_senders_only", true)
         set(v) = prefs.edit().putBoolean("bank_senders_only", v).apply()

@@ -49,7 +49,9 @@ If you force-stop the app from Settings, Android stops waking it until you open 
 
 ### When no sound plays
 Open the app and look at **Recent**. Each detected payment says what happened:
-- *played (notification volume 5/7)*: it played; turn the volume up if it was too quiet.
+- *played (notification volume 3/7)*: it played. If it was too quiet, raise that volume: the volume keys
+  inside the app change it (outside the app they usually change media volume instead), or tap **Adjust**.
+  **Make sounds louder** (on by default) adds about 6 dB on top.
 - *silent: phone is on vibrate* (or silent, or Do Not Disturb): turn on **Play even when phone is on silent**.
 - Payment missing from Recent: the bank sent no SMS. Many banks skip SMS for small UPI payments
   (HDFC: ₹100 and under today, ₹500 and under from 1 Jan 2027; ICICI: ₹500 and under from 7 Jan 2027).

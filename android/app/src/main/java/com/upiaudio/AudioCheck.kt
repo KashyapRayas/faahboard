@@ -52,6 +52,7 @@ object AudioCheck {
         return "$name volume ${audio.getStreamVolume(s)}/${audio.getStreamMaxVolume(s)}"
     }
 
-    private fun stream(alarmStream: Boolean) =
+    /** The phone volume the app's sounds follow. */
+    fun stream(alarmStream: Boolean) =
         if (alarmStream) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
 }
