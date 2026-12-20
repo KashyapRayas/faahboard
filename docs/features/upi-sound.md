@@ -80,7 +80,8 @@ no motion). Fixed before the test build:
 5. Tap **Preview**, then tap it again straight away. The sound stops.
 6. In **Test with a message**, tap **Test** on the sample. It says "Detected: Money sent · ₹150.00" and plays Faaah.
 7. Paste a real UPI SMS from your bank and tap **Test**. It is detected.
-8. Close the app (swipe it away from recents). Make a small UPI payment. Faaah plays when the bank SMS arrives, and
-   the payment shows under **Recent**.
-9. On Xiaomi, Vivo, Oppo, Realme or OnePlus: if step 7 stays silent, turn on Autostart via **Open app settings** and try
+8. Close the app (swipe it away from recents). Make a UPI payment big enough for your bank to send an SMS
+   (over ₹100 at HDFC). With the phone on vibrate, Recent says *silent: phone is on vibrate*; with the ringer on,
+   Faaah plays and Recent says *played*.
+9. On Xiaomi, Vivo, Oppo, Realme or OnePlus: if step 8 stays silent, turn on Autostart via **Open app settings** and try
    again.

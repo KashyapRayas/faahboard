@@ -31,6 +31,10 @@ nothing leaves the phone.
 
 ### Install
 1. Copy `UpiSound.apk` to the phone and open it. Allow installs from that source if asked.
+   - *"Blocked by Play Protect"?* In India, Play Protect blocks any app installed from a browser,
+     messaging app or file manager that asks for SMS access ([Google's announcement](https://blog.google/intl/en-in/products/launching-enhanced-fraud-protection-pilot-in-india/)).
+     Install over USB or wireless debugging with `adb install UpiSound.apk` instead, or turn off
+     *Play Store → profile → Play Protect → ⚙ → Scan apps with Play Protect* just for the install.
 2. Open **UPI Sound** → **Allow SMS access**.
    - *Greyed out or "Restricted setting"?* Android 13+ guards SMS access for sideloaded apps:
      go to **Settings → Apps → UPI Sound → ⋮ (top right) → Allow restricted settings**, then try again.
@@ -42,6 +46,13 @@ from waking up unless you allow it. In the app tap **Open app settings** and tur
 Pixel, Samsung, Motorola and Nothing phones normally need neither.
 
 If you force-stop the app from Settings, Android stops waking it until you open it once again.
+
+### When no sound plays
+Open the app and look at **Recent**. Each detected payment says what happened:
+- *played (notification volume 5/7)*: it played; turn the volume up if it was too quiet.
+- *silent: phone is on vibrate* (or silent, or Do Not Disturb): turn on **Play even when phone is on silent**.
+- Payment missing from Recent: the bank sent no SMS. Many banks skip SMS for small UPI payments
+  (HDFC: ₹100 and under today, ₹500 and under from 1 Jan 2027; ICICI: ₹500 and under from 7 Jan 2027).
 
 ### Build it yourself
 Needs JDK 17+ and the Android SDK (Android Studio installs both).
