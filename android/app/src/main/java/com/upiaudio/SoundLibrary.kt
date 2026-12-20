@@ -22,6 +22,9 @@ class SoundLibrary(private val context: Context) {
         /** Required limits for an added sound. The preferred ones are only advice, shown in [RULES]. */
         const val MAX_BYTES = 5L * 1024 * 1024
         const val MAX_MS = 10_000L
+
+        /** Encoders pad a clip by a few tens of ms, so a clip trimmed to exactly 10 s still counts as 10 s. */
+        private const val LENGTH_GRACE_MS = 500L
         const val MAX_NAME = 40
 
         /** The file rules, as shown under the Soundboard card and under "Add a sound". */
@@ -45,7 +48,7 @@ class SoundLibrary(private val context: Context) {
             val base = if (stripExtension) fileName.substringBeforeLast('.', fileName) else fileName
             // File names use _ and - for spaces; a typed name keeps its hyphens ("Cha-ching").
             return (if (stripExtension) base.replace(Regex("""[_\-]+"""), " ") else base.replace('_', ' '))
-                .replace(Regex("""[^\p{L}\p{N} .()'&!,\-]"""), "")
+                .replace(Regex("""[^\p{L}\p{M}\p{N} .()'&!,\-]"""), "") // \p{M}: Indic vowel signs
                 .replace(Regex("""\s+"""), " ")
                 .trim()
                 .trimStart('.', ' ') // a leading dot would make a hidden file with an empty name
@@ -59,7 +62,7 @@ class SoundLibrary(private val context: Context) {
         fun problem(name: String, bytes: Long, durationMs: Long?): String? = when {
             bytes > MAX_BYTES -> "$name is ${megabytes(bytes)}. Sounds can be up to 5 MB: pick a shorter clip."
             durationMs == null || durationMs <= 0 -> "$name isn't audio this phone can play. Try an MP3 or M4A."
-            durationMs > MAX_MS -> "$name is ${length(durationMs)} long. Sounds can be up to 10 s: trim it and add it again."
+            durationMs > MAX_MS + LENGTH_GRACE_MS -> "$name is ${length(durationMs)} long. Sounds can be up to 10 s: trim it and add it again."
             else -> null
         }
 

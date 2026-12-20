@@ -29,7 +29,9 @@ tag="v$version"
 # Only what is on main, exactly as pushed, becomes a release.
 [ "$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)" = main ] || die "check out main first"
 [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] || die "commit or stash your changes first"
-git -C "$ROOT" fetch -q origin main
+# Fetch with gh's login (GH_TOKEN or the signed-in account), like every other step here, not git's own credentials,
+# which may belong to another GitHub account.
+git -C "$ROOT" -c credential.helper= -c credential.helper='!gh auth git-credential' fetch -q origin main
 [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] || die "main is not the same as origin/main"
 sha=$(git -C "$ROOT" rev-parse HEAD)
 

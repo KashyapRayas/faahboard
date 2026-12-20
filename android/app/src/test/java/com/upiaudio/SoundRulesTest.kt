@@ -16,6 +16,12 @@ class SoundRulesTest {
 
     @Test fun shortClipIsFine() = assertNull(SoundLibrary.problem("ok.mp3", 20_000, 1_300))
     @Test fun tenSecondsIsTheLimit() = assertNull(SoundLibrary.problem("ok.mp3", 20_000, 10_000))
+    @Test fun encoderPaddingIsAllowed() = assertNull(SoundLibrary.problem("ok.mp3", 20_000, 10_031))
+    @Test fun justOverTheLimitSaysItsLength() = assertEquals(
+        "Clip.mp3 is 11 s long. Sounds can be up to 10 s: trim it and add it again.",
+        SoundLibrary.problem("Clip.mp3", 20_000, 10_600),
+    )
+    @Test fun keepsHindiVowelSigns() = assertEquals("किताब धन्यवाद", SoundLibrary.tidyName("किताब_धन्यवाद.mp3"))
     @Test fun songIsTooLong() = assertEquals(
         "Song.mp3 is 3:42 long. Sounds can be up to 10 s: trim it and add it again.",
         SoundLibrary.problem("Song.mp3", 4_000_000, 222_000),
