@@ -32,7 +32,9 @@ build() {
   [ -n "$JAVA_HOME" ] || die "no JDK found: set JAVA_HOME"
   [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] || echo "test-apk: building uncommitted changes as well" >&2
 
-  (cd "$ROOT/android" && ./gradlew assembleRelease testReleaseUnitTest --console=plain >&2)
+  # Sign with the standard ~/.android/debug.keystore so every build installs over the last. An ANDROID_USER_HOME left
+  # over from emulator work would silently switch to a different debug key.
+  (cd "$ROOT/android" && env -u ANDROID_USER_HOME ./gradlew assembleRelease testReleaseUnitTest --console=plain >&2)
 
   mkdir -p "$OUT"
   local apk="$OUT/upi-sound-$slug-$short.apk"
