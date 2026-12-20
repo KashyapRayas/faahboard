@@ -30,11 +30,11 @@ flowchart TD
   A{"Problem?"} -- "SMS off / sounds silent / volume 0" --> B["Alert card: what is wrong + one fix button"]
   A -- no --> S
   B --> S["Sounds: Money sent · Money received<br/>(row → sound sheet, ▶ preview, switch)"]
-  S --> M["My sounds: list, ▶, delete · Add"]
+  S --> R["Recent: latest 3 · dot, Sent ₹150, sender · outcome, time · Show N more · Clear"]
+  R --> M["My sounds: list, ▶, delete · Add"]
   M --> P["Playback: Play on silent · Make louder · Volume (Adjust)"]
   P --> D["Detection: Only bank senders · Test with a message (sheet)"]
-  D --> G["Background: Battery · App settings"]
-  G --> R["Recent: dot + Sent ₹150 · sender · time · outcome · Clear"]
+  D --> G["Background: Battery · Autostart"]
 ```
 
 UX changes, each fixing something the current screen does badly:
@@ -46,7 +46,8 @@ UX changes, each fixing something the current screen does badly:
 | Event cards with two big buttons each ("Choose sound", "Preview") | One row per event: tap the row to choose a sound, ▶ to preview, a switch to turn it on or off | Fewer controls, the same actions |
 | The sound chooser is a radio dialog | A bottom sheet listing the sounds, with ▶ on each and "Add a sound" at the end | Preview before choosing, in thumb reach |
 | "Test with a message" takes a card with a big text field on the main screen | A row that opens a sheet with the field, Test and the result | The test is occasional, so it shouldn't sit on the main screen |
-| Recent is one block of text | One row per payment: a coloured dot (played, silent, skipped), the amount as the title, and sender · time · outcome underneath | Scannable, and the status doesn't rely on colour alone (the outcome is written out) |
+| Recent is one block of text at the bottom of the screen | Second group, under Sounds. One row per payment: a coloured dot (played, silent, skipped), the amount as the title, sender · outcome underneath, and the time (or date, if not today) on the right. The latest 3 show, with "Show N more" | "Did my last payment play?" is the question people open the app with, so the answer sits on the first screen. The status doesn't rely on colour alone (the outcome is written out) |
+| Built-in sounds are named "Faaah (built in)" | "Faaah", with "Built in · Plays for money sent" underneath | Names stay short in the rows and sheet; what each sound is used for is visible in My sounds |
 | The volume line and the Adjust button sit inside Options | A Volume row ("Notification volume 3/7 · low") with Adjust | Same behaviour, one row |
 
 ## Tokens
@@ -133,4 +134,5 @@ Nothing changes in detection, playback, settings storage or the receiver.
 5. ▶ on a row plays the sound, and a second tap stops it.
 6. **My sounds → Add** adds a file. It shows up with a delete button.
 7. **Test with a message** opens a sheet with the sample SMS. Test shows "Detected: Money sent · ₹150.00" and plays it.
-8. Make a payment. Recent shows it as a row with a green dot, the amount, and "played" in the line below.
+8. Make a payment. Recent, right under Sounds, shows it as a row with a green dot, the amount, and "played" in the
+   line below. With more than three payments, "Show N more" expands the list.
